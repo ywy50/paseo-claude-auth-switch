@@ -3,8 +3,16 @@ import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { preferences } from "./shared/settings";
-import { state, choose, modesSchema, report } from "./shared/rpc";
-type Mode = "regular" | "api";
+import {
+  state,
+  choose,
+  modesSchema,
+  report,
+  keyFiles,
+  selectedKeyId,
+  type AuthMode,
+} from "./shared/rpc";
+
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(preferences);
   const dir = join(
@@ -12,7 +20,7 @@ export default function contribute(server: PluginServerContext) {
     "claude-auth",
   );
   const file = join(dir, "modes.json");
-  let modes: Record<string, Mode> = {};
+  let modes: Record<string, AuthMode> = {};
   const ready = readFile(file, "utf8")
     .then((raw) => {
       modes = modesSchema.parse(JSON.parse(raw));
@@ -33,13 +41,24 @@ export default function contribute(server: PluginServerContext) {
       });
     await saving;
   }
-  async function key() {
+  async function configuredKeys() {
     const current = await settings.read();
     if (current.status !== "ready")
       throw new Error(
         "Fix the API key file path in Claude Auth Switch settings first.",
       );
-    const configured = current.values.keyFile;
+    return current.values.keyFiles;
+  }
+  async function key(selection: AuthMode) {
+    const id = selectedKeyId(selection);
+    const entry = (await configuredKeys()).find(
+      (candidate) => candidate.id === id,
+    );
+    if (!entry)
+      throw new Error(
+        "The selected API key file was removed. Choose another key file or regular login.",
+      );
+    const configured = entry.path;
     const filePath =
       configured.startsWith("~/") || configured.startsWith("~\\")
         ? join(homedir(), configured.slice(2))
@@ -58,8 +77,8 @@ export default function contribute(server: PluginServerContext) {
       ...request,
       env: {
         ...request.env,
-        ANTHROPIC_API_KEY: selected === "api" ? await key() : "",
-        ...(selected === "api"
+        ANTHROPIC_API_KEY: selected !== "regular" ? await key(selected) : "",
+        ...(selected !== "regular"
           ? { CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_AUTH_TOKEN: "" }
           : {}),
       },
@@ -69,6 +88,9 @@ export default function contribute(server: PluginServerContext) {
     console.log("Client picker registrations:", registered, error || "OK");
     return { ok: true as const };
   });
+  server.handle(keyFiles, async () =>
+    (await configuredKeys()).map(({ id, name }) => ({ id, name })),
+  );
   server.handle(state, async () => {
     await ready;
     return { ...modes };
@@ -87,10 +109,10 @@ export default function contribute(server: PluginServerContext) {
         throw new Error(
           "Wait for the current turn to finish before switching authentication.",
         );
-      if (mode === "api") await key();
+      if (mode !== "regular") await key(mode);
       modes[agentId] = mode;
-      await save();
       try {
+        await save();
         await paseo.agents.ref(agentId).reload();
       } catch {
         if (previous) modes[agentId] = previous;

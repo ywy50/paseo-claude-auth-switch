@@ -2,7 +2,14 @@ import { useState } from "react";
 export function useSettings(definition: {
   schema: { parse: (value: unknown) => unknown };
 }) {
-  const [values, setValues] = useState(definition.schema.parse({}));
+  const [values, setValues] = useState(
+    definition.schema.parse({
+      keyFiles: [
+        { id: "default", name: "Personal", path: "~/.secrets/paseo-claudeapi" },
+        { id: "work", name: "Work", path: "~/.secrets/work-claudeapi" },
+      ],
+    }),
+  );
   return {
     status: "ready",
     values,

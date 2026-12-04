@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import contribute from "./index.server.ts";
 import { preferences, DEFAULT_KEY_FILE } from "./shared/settings.ts";
-import { choose, state } from "./shared/rpc.ts";
-test("same Claude session switches both directions, persists, refuses busy turns, and rolls back failed reload", async () => {
+import { choose, state, keyFiles } from "./shared/rpc.ts";
+
+test("sessions choose independent key files, resume legacy state, and preserve selections on errors", async () => {
   const dir = await mkdtemp(join(tmpdir(), "claude-auth-test-"));
   const oldHome = process.env.HOME,
     oldPaseo = process.env.PASEO_HOME;
@@ -14,95 +15,133 @@ test("same Claude session switches both directions, persists, refuses busy turns
   process.env.PASEO_HOME = join(dir, "paseo");
   try {
     await mkdir(join(dir, ".secrets"));
-    await writeFile(join(dir, ".secrets/paseo-claudeapi"), "fake-test-key\n");
+    await writeFile(
+      join(dir, ".secrets/paseo-claudeapi"),
+      "fake-default-key\n",
+    );
+    await writeFile(join(dir, "work-key"), "fake-work-key\n");
+    await mkdir(join(dir, "paseo/claude-auth"), { recursive: true });
+    await writeFile(
+      join(dir, "paseo/claude-auth/modes.json"),
+      JSON.stringify({ legacy: "api" }),
+    );
+    let keys = [
+      { id: "default", name: "Personal", path: DEFAULT_KEY_FILE },
+      { id: "work", name: "Work", path: "~/work-key" },
+    ];
     const handlers = new Map();
     let hook;
-    let status = "idle";
-    let fail = false;
+    let busy = false,
+      fail = false;
     const launches = [];
-    let keyFile = DEFAULT_KEY_FILE;
     const server = {
       registerSettings: () => ({
         read: async () => ({
           status: "ready",
-          values: preferences.schema.parse({ keyFile }),
+          values: preferences.schema.parse({ keyFiles: keys }),
         }),
       }),
-      before: (name, fn) => {
+      before: (_name, fn) => {
         hook = fn;
       },
       handle: (rpc, fn) => handlers.set(rpc, fn),
     };
     contribute(server);
-    const request = {
-      agentId: "same-session",
+    const request = (id) => ({
+      agentId: id,
       provider: "claude",
       env: { KEEP: "yes" },
-    };
-    const ref = {
-      refresh: async () => ({ agent: { provider: "claude", status } }),
-      reload: async () => {
-        if (fail) throw Error("failed");
-        launches.push(await hook({ request }));
-      },
-    };
+    });
     const ctx = {
       paseo: {
         agents: {
-          ref: (id) => {
-            assert.equal(id, "same-session");
-            return ref;
-          },
+          ref: (id) => ({
+            refresh: async () => ({
+              agent: { provider: "claude", status: busy ? "running" : "idle" },
+            }),
+            reload: async () => {
+              if (fail) throw Error("failed");
+              launches.push(await hook({ request: request(id) }));
+            },
+          }),
         },
       },
     };
-    const select = (mode) =>
-      handlers.get(choose)({ agentId: "same-session", mode }, ctx);
-    await select("api");
-    assert.equal(launches[0].env.ANTHROPIC_API_KEY, "fake-test-key");
-    assert.equal(launches[0].env.CLAUDE_CODE_OAUTH_TOKEN, "");
-    assert.equal(launches[0].env.KEEP, "yes");
-    await writeFile(join(dir, "custom-key"), "custom-test-key\n");
-    keyFile = "~/custom-key";
+    const select = (agentId, mode) =>
+      handlers.get(choose)({ agentId, mode }, ctx);
+    const open = (id) => hook({ request: request(id) });
     assert.equal(
-      (await hook({ request })).env.ANTHROPIC_API_KEY,
-      "custom-test-key",
+      (await open("legacy")).env.ANTHROPIC_API_KEY,
+      "fake-default-key",
     );
-    keyFile = join(dir, "custom-key");
+    await select("first", "api");
+    await select("second", "api:work");
     assert.equal(
-      (await hook({ request })).env.ANTHROPIC_API_KEY,
-      "custom-test-key",
+      (await open("first")).env.ANTHROPIC_API_KEY,
+      "fake-default-key",
     );
-    await writeFile(join(dir, "custom-key"), "rotated-test-key\n");
+    assert.equal((await open("second")).env.ANTHROPIC_API_KEY, "fake-work-key");
+    assert.equal(launches[1].env.CLAUDE_CODE_OAUTH_TOKEN, "");
+    assert.equal(launches[1].env.ANTHROPIC_AUTH_TOKEN, "");
+    assert.equal(launches[1].env.KEEP, "yes");
+    await select("first", "api:work");
+    assert.equal(launches.at(-1).agentId, "first");
+    keys[1] = { ...keys[1], name: "Company", path: join(dir, "work-key") };
+    assert.deepEqual(await handlers.get(keyFiles)(), [
+      { id: "default", name: "Personal" },
+      { id: "work", name: "Company" },
+    ]);
+    await writeFile(join(dir, "work-key"), "rotated-work-key\n");
     assert.equal(
-      (await hook({ request })).env.ANTHROPIC_API_KEY,
-      "rotated-test-key",
+      (await open("second")).env.ANTHROPIC_API_KEY,
+      "rotated-work-key",
     );
-    keyFile = "~/missing-key";
-    await assert.rejects(hook({ request }), /ENOENT/);
-    keyFile = DEFAULT_KEY_FILE;
-    await select("regular");
-    assert.equal(launches[1].env.ANTHROPIC_API_KEY, "");
-    assert.equal(launches[1].agentId, "same-session");
-    status = "running";
-    await assert.rejects(select("api"), /current turn/);
-    assert.equal(launches.length, 2);
-    status = "idle";
+    const before = await handlers.get(state)();
+    await assert.rejects(select("first", "api:unknown"), /removed/);
+    assert.deepEqual(await handlers.get(state)(), before);
+    keys[1].path = "~/missing-key";
+    await assert.rejects(select("first", "api:work"), /ENOENT/);
+    assert.deepEqual(await handlers.get(state)(), before);
+    keys[1].path = "~/work-key";
+    await writeFile(join(dir, "work-key"), "two\nlines\n");
+    await assert.rejects(open("second"), /one nonempty line/);
+    await writeFile(join(dir, "work-key"), "rotated-work-key\n");
+    busy = true;
+    await assert.rejects(select("first", "regular"), /current turn/);
+    busy = false;
     fail = true;
-    await assert.rejects(select("api"), /Previous selection restored/);
-    assert.equal((await handlers.get(state)())["same-session"], "regular");
-    const stored = await readFile(
+    await assert.rejects(
+      select("first", "regular"),
+      /Previous selection restored/,
+    );
+    fail = false;
+    assert.equal((await handlers.get(state)()).first, "api:work");
+    contribute(server);
+    assert.equal((await handlers.get(state)()).second, "api:work");
+    assert.equal(
+      (await open("second")).env.ANTHROPIC_API_KEY,
+      "rotated-work-key",
+    );
+    keys = keys.filter((k) => k.id !== "work");
+    await assert.rejects(open("second"), /removed/);
+    await select("second", "regular");
+    assert.equal(launches.at(-1).env.ANTHROPIC_API_KEY, "");
+    const disk = await readFile(
       join(dir, "paseo/claude-auth/modes.json"),
       "utf8",
     );
-    assert.equal(JSON.parse(stored)["same-session"], "regular");
-    assert.ok(!stored.includes("fake-test-key"));
+    assert.equal(JSON.parse(disk).first, "api:work");
+    assert.equal(JSON.parse(disk).second, "regular");
+    assert.ok(
+      !disk.includes("fake-") &&
+        !disk.includes("rotated-") &&
+        !disk.includes("work-key"),
+    );
     assert.equal(
-      await hook({ request: { ...request, provider: "codex" } }),
+      await hook({ request: { ...request("first"), provider: "codex" } }),
       undefined,
     );
-    contribute(server);
-    assert.equal((await handlers.get(state)())["same-session"], "regular");
+    assert.equal(await open("unselected"), undefined);
   } finally {
     if (oldHome === undefined) delete process.env.HOME;
     else process.env.HOME = oldHome;
@@ -112,18 +151,36 @@ test("same Claude session switches both directions, persists, refuses busy turns
   }
 });
 
-test("key file settings keep the default and reject ambiguous relative or empty paths", () => {
+test("version 1 settings migrate without losing the configured file", () => {
+  const old = { keyFile: "  ~/custom-key  " };
+  const next = preferences.schema.parse(preferences.migrate(old, 1));
+  assert.deepEqual(next.keyFiles, [
+    { id: "default", name: "API key", path: "~/custom-key" },
+  ]);
+  assert.equal(preferences.schema.parse({}).keyFiles[0].path, DEFAULT_KEY_FILE);
+  assert.throws(() => preferences.migrate({ keyFile: "" }, 1));
+  assert.throws(() => preferences.migrate(old, 99), /Unsupported/);
+});
+
+test("settings reject duplicate names or IDs and invalid paths", () => {
+  const base = { id: "work", name: "Work", path: "~/work" };
+  const valid = (value) =>
+    preferences.schema.safeParse({ keyFiles: value }).success;
   assert.equal(
-    preferences.schema.parse({}).keyFile,
-    "~/.secrets/paseo-claudeapi",
+    valid([
+      base,
+      { id: "personal", name: "Personal", path: "/tmp/personal-key" },
+    ]),
+    true,
   );
-  assert.equal(
-    preferences.schema.parse({ keyFile: "  ~/custom-key  " }).keyFile,
-    "~/custom-key",
-  );
-  assert.equal(
-    preferences.schema.safeParse({ keyFile: "relative/key" }).success,
-    false,
-  );
-  assert.equal(preferences.schema.safeParse({ keyFile: "" }).success, false);
+  for (const entry of [
+    { ...base, path: "relative/key" },
+    { ...base, path: "" },
+    { ...base, name: "" },
+    { ...base, id: "invalid:id" },
+  ])
+    assert.equal(valid([entry]), false);
+  assert.equal(valid([base, { ...base, name: "Other" }]), false);
+  assert.equal(valid([base, { ...base, id: "other", name: "work" }]), false);
+  assert.equal(valid([]), false);
 });

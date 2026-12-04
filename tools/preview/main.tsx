@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import contribute from "../../client/controls";
 import { SettingsScreen } from "../../client/settings-screen";
-import { choose, state } from "../../shared/rpc";
+import { choose, state, keyFiles } from "../../shared/rpc";
 
 const key = (
   <svg
@@ -28,6 +28,11 @@ const agent = {
 };
 const stop = contribute({
   rpc: async (contract: any, input: any) => {
+    if (contract === keyFiles)
+      return [
+        { id: "default", name: "Personal" },
+        { id: "work", name: "Work" },
+      ];
     if (contract === state) return { [agent.id]: mode };
     if (contract === choose) {
       mode = input.mode;

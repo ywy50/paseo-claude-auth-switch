@@ -56,7 +56,7 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({
-    viewport: { width: 1040, height: 720 },
+    viewport: { width: 1040, height: 1150 },
     deviceScaleFactor: 1,
   });
   page.on("pageerror", (error) => {
@@ -67,7 +67,9 @@ try {
   await page
     .getByRole("button", { name: "Claude authentication", exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "Use API key" }).click();
+  await page
+    .getByRole("menuitem", { name: "Use API key: Work" })
+    .click();
   await page
     .getByRole("button", { name: "Claude authentication", exact: true })
     .click();
@@ -79,18 +81,49 @@ try {
     .filter({ hasText: "Claude: regular login" })
     .waitFor();
   await page.goto(base + "/?view=settings");
-  await page.getByRole("textbox", { name: "API key file path" }).waitFor();
+  await page.getByRole("textbox", { name: "Key file 1 path" }).waitFor();
   await page.locator(".frame").screenshot({ path: "assets/settings.png" });
+  await page.getByRole("button", { name: "Add key file", exact: true }).click();
+  await page.getByRole("textbox", { name: "Key file 3 name" }).fill("Personal");
   await page
-    .getByRole("textbox", { name: "API key file path" })
-    .fill("~/keys/claude");
-  await page.getByRole("button", { name: "Save path" }).click();
+    .getByRole("textbox", { name: "Key file 3 path" })
+    .fill("~/keys/secondary");
+  if (
+    await page
+      .getByRole("button", { name: "Save key files", exact: true })
+      .isEnabled()
+  )
+    throw new Error("Duplicate names must block saving.");
+  await page
+    .getByRole("textbox", { name: "Key file 3 name" })
+    .fill("Secondary");
+  await page
+    .getByRole("button", { name: "Save key files", exact: true })
+    .click();
   await page
     .getByText(
-      "Saved. The next API session launch or authentication switch will read this file.",
+      "Saved. Key choices will refresh in each session. Running sessions keep their credentials until reopened.",
       { exact: true },
     )
     .waitFor();
+  await page
+    .getByRole("button", { name: "Remove key file 2", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Save key files", exact: true })
+    .click();
+  await page
+    .getByText(
+      "Saved. Key choices will refresh in each session. Running sessions keep their credentials until reopened.",
+      { exact: true },
+    )
+    .waitFor();
+  if (
+    (await page
+      .getByRole("textbox", { name: "Key file 2 name" })
+      .inputValue()) !== "Secondary"
+  )
+    throw new Error("Removing a row must preserve the remaining key names.");
   await page.goto(base + "/icon");
   await page.setViewportSize({ width: 256, height: 256 });
   await page.screenshot({ path: "assets/icon.png", omitBackground: true });

@@ -1,6 +1,6 @@
 {
   "name": "paseo-claude-auth-switch",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "devDependencies": {
@@ -18,7 +18,7 @@
     "typescript": "^5.9",
     "zod": "^4"
   },
-  "description": "Switch existing Paseo Claude sessions between your regular login and an API key.",
+  "description": "Switch existing Paseo Claude sessions between your regular login and multiple named API key files.",
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -19,7 +19,7 @@ nano ~/.secrets/paseo-claudeapi
 
 Enable plugins in Paseo's host settings if they are disabled. Both the daemon and every desktop or mobile client must support Paseo plugins; use Paseo 0.15.1 or later.
 
-Open an existing **Claude** session. Above its message composer, open **Claude: regular login** and choose **Use API key**. Choose **Use regular login** to switch back. Wait for the current turn to finish before switching. Choose the model through the session's normal model picker.
+Open an existing **Claude** session. Above its message composer, open **Claude: regular login** and choose **Use API key**. Choose **Use regular login** to switch back. For multiple keys, add named files in the plugin settings; the same session menu lists each one. Wait for the current turn to finish before switching. Choose the model through the session's normal model picker.
 
 ## Interface previews
 
@@ -27,9 +27,9 @@ The authentication picker stays above the session composer:
 
 ![Authentication picker with API key selected](assets/picker.png)
 
-The settings screen chooses the key file on the daemon machine:
+The settings screen manages named key files on the daemon machine:
 
-![Key file settings with the default path](assets/settings.png)
+![Settings with Personal and Work key files](assets/settings.png)
 
 These previews render the plugin's real settings component and menu descriptors using demo host data. The surrounding host layout is a preview fixture, not a full Paseo window. They contain no real session content or credentials.
 
@@ -41,19 +41,25 @@ The plugin reloads only the selected Claude agent. It does not restart the Paseo
 
 It targets Paseo's built-in `claude` provider, including existing sessions. It does not switch Codex sessions, create a separate provider, or require a separate authentication page.
 
-## Configure the key file
+## Configure API key files
 
-Open the plugin’s **Claude Auth Switch** settings page in Paseo. Set **API key file** to an absolute path or a path starting with `~/`, then select **Save path**. The default is `~/.secrets/paseo-claudeapi`.
+Open the plugin’s **Claude Auth Switch** settings page in Paseo. Each entry has a name and file path. Use **Add key file** to add another, then **Save key files** to save the list. Names must be nonempty and distinct; paths must be absolute or start with `~/`. The initial entry is named **API key** and uses `~/.secrets/paseo-claudeapi`.
 
-The path belongs to the daemon machine, even when you edit it from another computer. Settings store only the path, never the key. Changes apply at the next API session launch or authentication switch; already running sessions keep their current credentials until reopened. No daemon restart is needed.
+For example, name two entries **Personal** and **Work**, pointing to different key files. Open the authentication picker in the session you want to change and choose **Use API key: Personal** or **Use API key: Work**. The picker shows the selected key's name. Every session remembers its own choice, and you can switch directly between keys or back to regular login.
 
-Relative and empty paths are rejected. The file must exist and contain one nonempty line. Changing the path does not copy, create, or move a secret file.
+Selections follow stable entry identifiers, so renaming or reordering entries does not switch a session to a different key. Removing an entry does not delete its file and never silently substitutes another key: affected sessions must select an available key or regular login before reopening. To edit a key's name or path, change its existing entry rather than removing and adding it again.
+
+Upgrading from a single-file version automatically preserves its configured path and existing API session choices as the initial entry. There is no automatic key rotation or failover.
+
+The path belongs to the daemon machine, even when you edit it from another computer. Settings store only names and paths, never key contents. New key choices appear in session menus within a few seconds. Changes apply at the next API session launch or authentication switch; already running sessions keep their current credentials until reopened. No daemon restart is needed.
+
+Empty lists, duplicate names, and relative or empty paths are rejected. The file must exist and contain one nonempty line. Changing the path does not copy, create, or move a secret file.
 
 ## Credentials and state
 
 By default, the key lives at `~/.secrets/paseo-claudeapi` on the daemon machine. Remote clients receive controls from that daemon; they do not need a separate plugin installation or a copy of the key.
 
-API mode reads the file at each launch and supplies `ANTHROPIC_API_KEY`, clearing inherited OAuth-token and auth-token environment overrides. Regular mode clears the API-key environment override and uses your existing Claude login. Sessions with no saved selection keep their original environment. A global Claude `apiKeyHelper` or API-key settings can override the intended regular-login behavior; configure those separately.
+API mode reads only the selected file at each launch and supplies `ANTHROPIC_API_KEY`, clearing inherited OAuth-token and auth-token environment overrides. Regular mode clears the API-key environment override and uses your existing Claude login. Sessions with no saved selection keep their original environment. A global Claude `apiKeyHelper` or API-key settings can override the intended regular-login behavior; configure those separately.
 
 Only per-session authentication choices are saved in `$PASEO_HOME/claude-auth/modes.json` (normally `~/.paseo/claude-auth/modes.json`). The key is never returned to the client or stored in plugin state. Normal API requests authenticate to Anthropic with the key.
 
@@ -70,7 +76,7 @@ paseo plugin add git:ywy50/paseo-claude-auth-switch
 To install a particular release, select its tag:
 
 ```bash
-paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.1.1
+paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.2.0
 ```
 
 [GitHub releases](https://github.com/ywy50/paseo-claude-auth-switch/releases) include the version's changelog notes, a source archive, its SHA-256 checksum, and a provenance attestation. The plugin is platform-independent; there are no separate operating-system builds. See [CHANGELOG.md](CHANGELOG.md) for changes and [docs/releasing.md](docs/releasing.md) for the release procedure.
@@ -103,7 +109,7 @@ npm run typecheck
 npm test
 ```
 
-Tests use a fake key and a temporary home. They cover switching both ways, retaining session identity, persistence, busy-turn rejection, failed-reload rollback, controls for existing sessions, default and custom key paths, key rotation, and missing files. They do not make model API calls.
+Tests use a fake key and a temporary home. They cover switching both ways, retaining session identity, persistence, busy-turn rejection, failed-reload rollback, controls for existing sessions, single-file migration, independent choices across multiple sessions, renamed and removed entries, custom key paths, key-file content changes, and missing files. They do not make model API calls.
 
 After editing an installed directory plugin, reload that plugin:
 
@@ -126,4 +132,4 @@ Render the previews and icon:
 npm run screenshots
 ```
 
-The preview server binds only to loopback and closes when the capture finishes. The capture exercises both authentication choices and saving a custom path using a fake host; it never opens a real Claude session or reads a key file.
+The preview server binds only to loopback and closes when the capture finishes. The capture exercises key selection, returning to regular login, adding and removing named files, duplicate-name validation, and saving settings using a fake host; it never opens a real Claude session or reads a key file.

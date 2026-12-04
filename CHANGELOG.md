@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-04
+
+### Added
+
+- Configure multiple named API key files and choose any of them directly from a Claude session.
+- Independent key selections for each session, including direct switches between API keys and back to regular login.
+- Add, rename, edit, and remove key-file entries with validation for duplicate names and invalid paths.
+- Automatic migration of existing single-file settings and API selections.
+- Updated interface previews and tests for multiple keys, migration, removed entries, and per-session persistence.
+
+### Changed
+
+- Removed key entries block affected API sessions from reopening until another key or regular login is chosen, rather than substituting credentials.
+
+
 ## [1.1.1] - 2026-11-14
 
 ### Added
@@ -21,7 +36,9 @@
 - Installation instructions, a registry overview, MIT license, and automated checks.
 - Tag-driven GitHub releases with changelog notes, a source archive, checksum, and provenance attestation.
 
-[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.2.0...HEAD
 [1.1.0]: https://github.com/ywy50/paseo-claude-auth-switch/releases/tag/v1.1.0
 
 [1.1.1]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.0...v1.1.1
+
+[1.2.0]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.1...v1.2.0

@@ -1,7 +1,7 @@
 {
   "id": "claude-auth",
   "name": "Claude Auth Switch",
-  "description": "Switch an existing Claude conversation between regular login and a local API key.",
+  "description": "Switch existing Paseo Claude sessions between your regular login and multiple named API key files.",
   "requirements": {
     "paseo": ">=0.15.1"
   },

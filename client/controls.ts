@@ -3,7 +3,15 @@ import type {
   PluginButtonRegistration,
   PluginButton,
 } from "@getpaseo/plugin/client";
-import { state, choose, report } from "../shared/rpc";
+import {
+  state,
+  choose,
+  report,
+  keyFiles,
+  keyMode,
+  selectedKeyId,
+  type AuthMode,
+} from "../shared/rpc";
 type Agent = {
   id: string;
   provider: string;
@@ -13,7 +21,8 @@ type Agent = {
 export default function contribute(client: PluginClientContext) {
   const agents = new Map<string, Agent>();
   const pills = new Map<string, PluginButtonRegistration>();
-  let modes: Record<string, "regular" | "api"> = {};
+  let modes: Record<string, AuthMode> = {};
+  let keys: { id: string; name: string }[] = [];
   const busy = new Set<string>();
   const errors = new Map<string, string>();
   const lifetime = new AbortController();
@@ -26,6 +35,23 @@ export default function contribute(client: PluginClientContext) {
       return;
     }
     const selected = modes[agent.id] || "regular";
+    const selectedKey = keys.find((key) => key.id === selectedKeyId(selected));
+    const apiLabel = selectedKey
+      ? keys.length === 1 && selectedKey.name === "API key"
+        ? "API key"
+        : `API key · ${selectedKey.name}`
+      : "API key unavailable";
+    const choices = [
+      { mode: "regular", name: "Use regular login", id: "regular" },
+      ...keys.map((key) => ({
+        mode: keyMode(key.id),
+        name:
+          keys.length === 1 && key.name === "API key"
+            ? "Use API key"
+            : `Use API key: ${key.name}`,
+        id: key.id === "default" ? "api" : `key-${key.id}`,
+      })),
+    ];
     const disabled =
       busy.has(agent.id) ||
       agent.status === "running" ||
@@ -36,16 +62,16 @@ export default function contribute(client: PluginClientContext) {
         ? "Switching…"
         : errors.has(agent.id)
           ? "Auth: retry"
-          : selected === "api"
-            ? "Claude: API key"
+          : selected !== "regular"
+            ? `Claude: ${apiLabel}`
             : "Claude: regular login",
       icon: "KeyRound" as const,
       behavior: {
         kind: "menu" as const,
-        items: (["regular", "api"] as const).map((mode) => ({
+        items: choices.map(({ mode, name, id }) => ({
           kind: "item" as const,
-          id: mode,
-          title: mode === "api" ? "Use API key" : "Use regular login",
+          id,
+          title: name,
           icon:
             mode === selected ? ("CircleCheck" as const) : ("Circle" as const),
           disabled: disabled || (mode === selected && !errors.has(agent.id)),
@@ -57,7 +83,7 @@ export default function contribute(client: PluginClientContext) {
               sync(agent);
               try {
                 await client.rpc(choose, { agentId: agent.id, mode });
-                modes = await client.rpc(state, {});
+                await refreshModes();
               } catch (error) {
                 errors.set(
                   agent.id,
@@ -131,7 +157,13 @@ export default function contribute(client: PluginClientContext) {
     sync(agent);
   }
   async function refreshModes() {
-    modes = await client.rpc(state, {});
+    const [nextModes, nextKeys] = await Promise.all([
+      client.rpc(state, {}),
+      client.rpc(keyFiles, {}),
+    ]);
+    if (stopped) return;
+    modes = nextModes;
+    keys = nextKeys;
     for (const a of agents.values()) sync(a);
   }
   async function older(cursor: string | null | undefined) {
