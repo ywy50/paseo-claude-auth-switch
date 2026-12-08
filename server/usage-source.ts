@@ -11,7 +11,7 @@ export function registerSpendingSource(
   server.registerUsageSource({
     id: "claude-key-spending",
     label: "Claude API spending",
-    icon: "Wallet",
+    icon: "assets/icon.png",
     input: z.object({ keyId: z.string() }),
     discover: async (scope) => {
       const entries = await keys();
