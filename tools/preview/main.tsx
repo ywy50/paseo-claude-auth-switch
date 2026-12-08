@@ -4,10 +4,9 @@ import contribute from "../../client/controls";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Sidebar, ClaudeApiScreen } from "../../index.client";
 import { hostProps } from "./theme";
-import { demoSpending } from "./settings";
-import { spending } from "../../shared/spending";
+import { previewAuthRpc } from "./settings";
+import { AuthenticationScreen } from "../../client/authentication-screen";
 import { SettingsScreen } from "../../client/settings-screen";
-import { choose, state, keyFiles } from "../../shared/rpc";
 
 const key = (
   <svg
@@ -24,7 +23,7 @@ const key = (
 );
 let button: any;
 let render = () => {};
-let mode = "regular";
+let openChooser = () => {};
 const agent = {
   id: "demo-session",
   workspaceId: "demo-workspace",
@@ -32,20 +31,8 @@ const agent = {
   status: "idle",
 };
 const stop = contribute({
-  rpc: async (contract: any, input: any) => {
-    if (contract === spending) return demoSpending();
-    if (contract === keyFiles)
-      return [
-        { id: "default", name: "Personal" },
-        { id: "work", name: "Work" },
-      ];
-    if (contract === state) return { [agent.id]: mode };
-    if (contract === choose) {
-      mode = input.mode;
-      return { ok: true };
-    }
-    return { ok: true };
-  },
+  rpc: previewAuthRpc,
+  openScreen: () => openChooser(),
   paseo: {
     agents: {
       list: async () => ({
@@ -78,6 +65,7 @@ function App() {
   const [open, setOpen] = useState(false);
   const [, setRevision] = useState(0);
   render = () => setRevision((n) => n + 1);
+  openChooser = () => setOpen(true);
   const [view, setView] = useState(
     new URLSearchParams(location.search).get("view") || "picker",
   );
@@ -108,6 +96,11 @@ function App() {
                 params={{ agentId: "demo-session" }}
               />
             </section>
+          ) : open ? (
+            <section className="settings">
+              <div className="section-title">Claude authentication</div>
+              <AuthenticationScreen {...hostProps} params={{ agentId: agent.id }} />
+            </section>
           ) : settings ? (
             <section className="settings">
               <div className="section-title">Plugin settings</div>
@@ -125,30 +118,11 @@ function App() {
               </div>
               <div className="composer-area">
                 <div className="pill-anchor">
-                  {open && button ? (
-                    <div role="menu" className="menu">
-                      {button.behavior.items.map((item: any) => (
-                        <button
-                          role="menuitem"
-                          key={item.id}
-                          disabled={item.disabled}
-                          onClick={async () => {
-                            await item.behavior.onPress();
-                            setOpen(false);
-                          }}
-                        >
-                          <span className="check">
-                            {item.icon === "CircleCheck" ? "●" : "○"}
-                          </span>
-                          {item.title}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
+
                   <button
                     aria-label="Claude authentication"
                     className="pill"
-                    onClick={() => setOpen((v) => !v)}
+                    onClick={() => button?.behavior.onPress()}
                   >
                     {key}
                     {button?.label || "Loading…"}

@@ -25,7 +25,7 @@ Open **Claude API** in the upper-left sidebar for spending and budget settings.
 
 ## Interface previews
 
-The authentication picker stays above the session composer:
+The composer button opens the session’s authentication chooser:
 
 ![Authentication picker with API key selected](assets/picker.png)
 
@@ -35,7 +35,7 @@ The settings screen manages named key files on the daemon machine:
 
 ![Spending dashboard for two named keys](assets/spending.png)
 
-These previews render the plugin's real settings component and menu descriptors using demo host data. The surrounding host layout is a preview fixture, not a full Paseo window. They contain no real session content or credentials.
+These previews render the plugin's real settings and authentication chooser components using demo host data. The surrounding host layout is a preview fixture, not a full Paseo window. They contain no real session content or credentials.
 
 ## What it does
 
@@ -88,7 +88,7 @@ paseo plugin add git:ywy50/paseo-claude-auth-switch
 To install a particular release, select its tag:
 
 ```bash
-paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.5
+paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.6
 ```
 
 [GitHub releases](https://github.com/ywy50/paseo-claude-auth-switch/releases) include the version's changelog notes, a source archive, its SHA-256 checksum, and a provenance attestation. The plugin is platform-independent; there are no separate operating-system builds. See [CHANGELOG.md](CHANGELOG.md) for changes and [docs/releasing.md](docs/releasing.md) for the release procedure.

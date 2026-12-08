@@ -68,17 +68,11 @@ try {
   await page
     .getByRole("button", { name: "Claude authentication", exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "Use API key: Work" }).click();
-  await page
-    .getByRole("button", { name: "Claude authentication", exact: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Use regular login" }).waitFor();
+  await page.getByRole("radio", { name: "Use API key: Work", exact: true }).click();
+  await page.getByRole("radio", { name: "Use API key: Work · Current", exact: true }).waitFor();
   await page.locator(".frame").screenshot({ path: "assets/picker.png" });
-  await page.getByRole("menuitem", { name: "Use regular login" }).click();
-  await page
-    .getByRole("button", { name: "Claude authentication", exact: true })
-    .filter({ hasText: "Claude: regular login" })
-    .waitFor();
+  await page.getByRole("radio", { name: "Use regular login", exact: true }).click();
+  await page.getByRole("radio", { name: "Use regular login · Current", exact: true }).waitFor();
   await page.goto(base + "/?view=settings");
   await page.getByRole("textbox", { name: "Key file 1 path" }).waitFor();
   await page.locator(".frame").screenshot({ path: "assets/settings.png" });

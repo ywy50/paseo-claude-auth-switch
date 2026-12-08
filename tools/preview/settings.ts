@@ -34,8 +34,15 @@ const demo = {
 export function demoSpending() {
   return structuredClone(demo);
 }
+let authMode = "regular";
+export async function previewAuthRpc(contract: { name: string }, input: { mode?: string } = {}) {
+  if (contract.name === "claude-auth.state") return { "demo-session": authMode };
+  if (contract.name === "claude-auth.key-files") return [{ id: "default", name: "Personal" }, { id: "work", name: "Work" }];
+  if (contract.name === "claude-auth.choose" && input.mode) authMode = input.mode;
+  return { ok: true };
+}
 export function useRpc(contract: { name: string }) {
-  return async (input: { keyId?: string }) => {
+  return async (input: { keyId?: string; mode?: string }) => {
     if (contract.name === "claude-auth.spending") return demoSpending();
     if (contract.name === "claude-auth.new-cycle") {
       const key = demo.keys.find((key) => key.id === input.keyId);
@@ -47,7 +54,7 @@ export function useRpc(contract: { name: string }) {
       }
       return { ok: true };
     }
-    throw Error("Unknown preview RPC");
+    return previewAuthRpc(contract, input);
   };
 }
 export function useSettings(definition: {

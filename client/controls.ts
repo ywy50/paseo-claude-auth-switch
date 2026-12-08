@@ -4,10 +4,8 @@ import type {
 } from "@getpaseo/plugin/client";
 import {
   state,
-  choose,
   report,
   keyFiles,
-  keyMode,
   selectedKeyId,
   type AuthMode,
 } from "../shared/rpc";
@@ -22,8 +20,6 @@ export default function contribute(client: PluginClientContext) {
   const pills = new Map<string, PluginButtonRegistration>();
   let modes: Record<string, AuthMode> = {};
   let keys: { id: string; name: string }[] = [];
-  const busy = new Set<string>();
-  const errors = new Map<string, string>();
   const lifetime = new AbortController();
   let stopped = false;
   function sync(agent: Agent) {
@@ -40,68 +36,14 @@ export default function contribute(client: PluginClientContext) {
         ? "API key"
         : `API key · ${selectedKey.name}`
       : "API key unavailable";
-    const choices = [
-      { mode: "regular", name: "Use regular login", id: "regular" },
-      ...keys.map((key) => ({
-        mode: keyMode(key.id),
-        name:
-          keys.length === 1 && key.name === "API key"
-            ? "Use API key"
-            : `Use API key: ${key.name}`,
-        id: key.id === "default" ? "api" : `key-${key.id}`,
-      })),
-    ];
-    const disabled =
-      busy.has(agent.id) ||
-      agent.status === "running" ||
-      agent.status === "initializing";
     const button = {
-      title: errors.get(agent.id) || "Claude authentication",
-      label: busy.has(agent.id)
-        ? "Switching…"
-        : errors.has(agent.id)
-          ? "Auth: retry"
-          : selected !== "regular"
-            ? `Claude: ${apiLabel}`
-            : "Claude: regular login",
+      title: "Claude authentication",
+      label: selected === "regular" ? "Claude: regular login" : `Claude: ${apiLabel}`,
+      disabled: agent.status === "running" || agent.status === "initializing",
       icon: "KeyRound" as const,
       behavior: {
-        kind: "menu" as const,
-        items: [
-          ...choices.map(({ mode, name, id }) => ({
-            kind: "item" as const,
-            id,
-            title: name,
-            icon:
-              mode === selected
-                ? ("CircleCheck" as const)
-                : ("Circle" as const),
-            disabled: disabled || (mode === selected && !errors.has(agent.id)),
-            behavior: {
-              kind: "action" as const,
-              onPress: async () => {
-                busy.add(agent.id);
-                errors.delete(agent.id);
-                sync(agent);
-                try {
-                  await client.rpc(choose, { agentId: agent.id, mode });
-                  await refreshModes();
-                } catch (error) {
-                  errors.set(
-                    agent.id,
-                    error instanceof Error
-                      ? error.message
-                      : "Authentication switch failed",
-                  );
-                  throw error;
-                } finally {
-                  busy.delete(agent.id);
-                  sync(agents.get(agent.id) || agent);
-                }
-              },
-            },
-          })),
-        ],
+        kind: "action" as const,
+        onPress: () => client.openScreen({ screenId: "authentication", params: { agentId: agent.id } }),
       },
     };
     const existing = pills.get(agent.id);
