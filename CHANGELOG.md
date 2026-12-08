@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+## [1.3.2] - 2026-12-08
+
+- Keep spending and key settings together under one Claude API sidebar entry.
 ## [1.3.1] - 2026-12-08
 
 - Add a direct sidebar shortcut to API key and budget settings and simplify the spending dashboard.
@@ -45,7 +48,7 @@
 - Installation instructions, a registry overview, MIT license, and automated checks.
 - Tag-driven GitHub releases with changelog notes, a source archive, checksum, and provenance attestation.
 
-[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.2...HEAD
 [1.1.0]: https://github.com/ywy50/paseo-claude-auth-switch/releases/tag/v1.1.0
 
 [1.1.1]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.0...v1.1.1

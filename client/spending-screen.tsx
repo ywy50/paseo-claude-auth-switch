@@ -8,8 +8,7 @@ export function SpendingScreen({
   theme,
   layout,
   params,
-  onSettings,
-}: { onSettings: () => void } & PluginScreenProps) {
+}: PluginScreenProps) {
   const colors = theme.colors;
   const read = useRpc(spending),
     reset = useRpc(newCycle),
@@ -50,15 +49,6 @@ export function SpendingScreen({
         <Text style={{ color: colors.foreground, fontSize: 22 }}>
           Claude API spending
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onSettings}
-          style={action}
-        >
-          <Text style={{ color: colors.foreground }}>
-            Key files and budgets
-          </Text>
-        </Pressable>
       </View>
       <Text style={{ color: colors.foregroundMuted }}>
         Local API spend by key. Set each key’s monthly amount, rollover day, and time zone in Key files and budgets.

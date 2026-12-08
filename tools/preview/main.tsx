@@ -2,8 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import contribute from "../../client/controls";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SpendingScreen } from "../../client/spending-screen";
-import { Sidebar } from "../../index.client";
+import { Sidebar, ClaudeApiScreen } from "../../index.client";
 import { hostProps } from "./theme";
 import { demoSpending } from "./settings";
 import { spending } from "../../shared/spending";
@@ -104,10 +103,9 @@ function App() {
         <div className="demo-content">
           {view === "usage" ? (
             <section className="usage">
-              <SpendingScreen
+              <ClaudeApiScreen
                 {...hostProps}
                 params={{ agentId: "demo-session" }}
-                onSettings={() => setView("settings")}
               />
             </section>
           ) : settings ? (

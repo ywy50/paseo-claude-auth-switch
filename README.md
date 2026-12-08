@@ -21,7 +21,7 @@ Enable plugins in Paseo's host settings if they are disabled. Both the daemon an
 
 Open an existing **Claude** session. Above its message composer, open **Claude: regular login** and choose **Use API key**. Choose **Use regular login** to switch back. For multiple keys, add named files in the plugin settings; the same session menu lists each one. Wait for the current turn to finish before switching. Choose the model through the session's normal model picker.
 
-Open **Claude API spending** in the upper-left sidebar for spending and budget settings.
+Open **Claude API** in the upper-left sidebar for spending and budget settings.
 
 ## Interface previews
 
@@ -61,9 +61,9 @@ Empty lists, duplicate names, and relative or empty paths are rejected. The file
 
 ## API spending and monthly budgets
 
-Open **Claude API spending** in the upper-left sidebar to see each named key’s recorded spend across sessions, both for the current cycle and all time. The session’s Claude auth menu shows that conversation’s recorded API spend and opens **Spending and settings…**. The context usage popover can also show spending for the active API key.
+Open **Claude API** in the upper-left sidebar to see each named key’s recorded spend across sessions, both for the current cycle and all time. The session’s Claude auth menu shows that conversation’s recorded API spend and opens **Spending and settings…**. The context usage popover can also show spending for the active API key.
 
-Choose **Claude API settings** in the sidebar or **Key files and budgets** on the spending screen to set an optional monthly USD allowance, rollover day, and time zone per key. A day beyond the end of a short month uses its last day. **Start new cycle now** resets the displayed cycle spend while preserving history and the next scheduled rollover. Unused allowance does not carry over.
+Choose the **Key files and budgets** tab to set an optional monthly USD allowance, rollover day, and time zone per key. A day beyond the end of a short month uses its last day. **Start new cycle now** resets the displayed cycle spend while preserving history and the next scheduled rollover. Unused allowance does not carry over.
 
 Remaining allowance is estimated by subtracting locally recorded Claude Code costs from your configured budget. It excludes usage outside this daemon, earlier usage, and turns whose cost could not be measured. It does not query Anthropic’s balance or add credits. Totals follow the named entry, so duplicate entries for the same secret are tracked separately. If several keys share an organization budget, allocate part of that budget to each. The spending ledger lives in `$PASEO_HOME/claude-auth/spending.json` and contains no secrets or prompts.
 
@@ -88,7 +88,7 @@ paseo plugin add git:ywy50/paseo-claude-auth-switch
 To install a particular release, select its tag:
 
 ```bash
-paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.1
+paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.2
 ```
 
 [GitHub releases](https://github.com/ywy50/paseo-claude-auth-switch/releases) include the version's changelog notes, a source archive, its SHA-256 checksum, and a provenance attestation. The plugin is platform-independent; there are no separate operating-system builds. See [CHANGELOG.md](CHANGELOG.md) for changes and [docs/releasing.md](docs/releasing.md) for the release procedure.

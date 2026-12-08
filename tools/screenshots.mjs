@@ -135,7 +135,7 @@ try {
   await page.getByText("$0.00", { exact: true }).waitFor();
   await page.getByText("$72.00", { exact: true }).waitFor();
   await page
-    .getByRole("button", { name: "Key files and budgets", exact: true })
+    .getByRole("tab", { name: "Key files and budgets", exact: true })
     .click();
   await page
     .getByRole("textbox", { name: "Key file 1 allowance USD" })
