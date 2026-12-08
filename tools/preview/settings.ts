@@ -4,7 +4,7 @@ const demo = {
     {
       id: "default",
       name: "Personal",
-      path: "~/.secrets/claude-personal",
+      path: "~/.secrets/paseo-claudeapi",
       lifetimeUsd: 72,
       cycleUsd: 38.5,
       allowanceUsd: 200,
@@ -17,7 +17,7 @@ const demo = {
     {
       id: "work",
       name: "Work",
-      path: "~/.secrets/claude-work",
+      path: "~/.secrets/work-claudeapi",
       lifetimeUsd: 18,
       cycleUsd: 9.75,
       allowanceUsd: 50,

@@ -11,17 +11,17 @@ const draft = (key: KeyFile): Draft => ({
   day: String(key.budget.billingDay),
   zone: key.budget.timeZone,
 });
-export function SettingsScreen({ theme, layout, embedded }: PluginSurfaceProps & { embedded?: boolean }) {
+export function SettingsScreen({ theme, layout, embedded, usageForKey }: PluginSurfaceProps & { embedded?: boolean; usageForKey?: (id: string) => React.ReactNode }) {
   const colors = theme.colors;
   const inputStyle = {
     color: colors.foreground,
     borderColor: colors.border,
     borderWidth: 1,
-    padding: 12,
+    padding: 8,
     borderRadius: 6,
   };
   const buttonStyle = {
-    padding: 12,
+    padding: 8,
     alignSelf: "flex-start" as const,
     borderWidth: 1,
     borderColor: colors.accent,
@@ -59,9 +59,7 @@ export function SettingsScreen({ theme, layout, embedded }: PluginSurfaceProps &
   }
   const content = (
     <>
-      <Text style={{ color: colors.foreground, fontSize: 20 }}>
-        Key files and budgets
-      </Text>
+      {!embedded && <Text style={{ color: colors.foreground, fontSize: 20 }}>Key files and budgets</Text>}
       <Text style={{ color: colors.foregroundMuted }}>
         Name each key file, then choose it directly from a Claude session. Paths
         refer to the Paseo daemon machine; ~/ uses that machine’s home
@@ -71,14 +69,14 @@ export function SettingsScreen({ theme, layout, embedded }: PluginSurfaceProps &
         <View
           key={key.id}
           style={{
-            gap: 10,
-            padding: 16,
+            gap: 8,
+            padding: 12,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: 6,
           }}
         >
-          <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }}>{key.name.trim() || "New key file"}</Text>
+          <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>{key.name.trim() || "New key file"}</Text>
           <Text style={{ color: colors.foregroundMuted }}>Key name</Text>
           <TextInput
             accessibilityLabel={`Key file ${index + 1} name`}
@@ -97,6 +95,8 @@ export function SettingsScreen({ theme, layout, embedded }: PluginSurfaceProps &
             autoCorrect={false}
             style={inputStyle}
           />
+          {usageForKey?.(key.id)}
+          <Text style={{ color: colors.foreground, fontWeight: "600" }}>Budget and billing cycle</Text>
           <View
             style={{
               flexDirection: layout.compact ? "column" : "row",

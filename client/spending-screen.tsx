@@ -2,14 +2,14 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useRpc, type PluginScreenProps } from "@getpaseo/plugin/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { spending, newCycle, usd } from "../shared/spending";
+import { spending, newCycle, usd, type SpendingState } from "../shared/spending";
 
 export function SpendingScreen({
   theme,
   layout,
   params,
   children,
-}: PluginScreenProps & { children?: React.ReactNode }) {
+}: PluginScreenProps & { children: (usageForKey: (id: string) => React.ReactNode) => React.ReactNode }) {
   const colors = theme.colors;
   const read = useRpc(spending),
     reset = useRpc(newCycle),
@@ -29,73 +29,15 @@ export function SpendingScreen({
     },
   });
   const action = {
-    padding: 10,
+    padding: 7,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 6,
     alignSelf: "flex-start" as const,
   };
-  return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.surface0 }}
-      contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16, width: "100%", maxWidth: 960, alignSelf: "center" }}
-    >
-      <View
-        style={{
-          flexDirection: layout.compact ? "column" : "row",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <Text style={{ color: colors.foreground, fontSize: 22 }}>
-          Claude API spending
-        </Text>
-      </View>
-      <Text style={{ color: colors.foregroundMuted }}>
-        Local API spend by key. Set each key’s monthly amount, rollover day, and time zone in Key files and budgets below.
-      </Text>
-      {params.agentId ? (
-        <Text style={{ color: colors.foreground, fontSize: 18 }}>
-          This session: {usd(query.data?.sessions[params.agentId] ?? 0)}{" "}
-          recorded API spend
-        </Text>
-      ) : null}
-      {query.isPending ? (
-        <Text style={{ color: colors.foreground }}>Loading spending…</Text>
-      ) : null}
-      {query.error ? (
-        <Text style={{ color: colors.statusDanger }}>
-          {query.error.message}
-        </Text>
-      ) : null}
-      {change.error ? (
-        <Text style={{ color: colors.statusDanger }}>
-          {change.error.message}
-        </Text>
-      ) : null}
-      {query.data?.keys.map((key) => (
-        <View
-          key={key.id}
-          style={{
-            gap: 12,
-            padding: 16,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 8,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.foreground,
-              fontSize: 18,
-              fontWeight: "600",
-            }}
-          >
-            {key.name}
-          </Text>
-          <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
-            Key file: {key.path}
-          </Text>
+  function renderUsage(key: SpendingState["keys"][number]) {
+    return (
+      <View style={{ gap: 7 }}>
           <View
             style={{
               flexDirection: "row",
@@ -124,7 +66,7 @@ export function SpendingScreen({
                 <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
                   {row.label}
                 </Text>
-                <Text style={{ color: colors.foreground, fontSize: 20 }}>
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>
                   {row.value}
                 </Text>
               </View>
@@ -197,14 +139,54 @@ export function SpendingScreen({
               </Text>
             </Pressable>
           )}
-        </View>
-      ))}
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.surface0 }}
+      contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16, width: "100%", maxWidth: 960, alignSelf: "center" }}
+    >
+      <View
+        style={{
+          flexDirection: layout.compact ? "column" : "row",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <Text style={{ color: colors.foreground, fontSize: 18 }}>
+          Claude API spending
+        </Text>
+      </View>
+      <Text style={{ color: colors.foregroundMuted }}>
+        Local API spend by key. Set each key’s monthly amount, rollover day, and time zone right below its spending.
+      </Text>
+      {params.agentId ? (
+        <Text style={{ color: colors.foreground, fontSize: 14 }}>
+          This session: {usd(query.data?.sessions[params.agentId] ?? 0)}{" "}
+          recorded API spend
+        </Text>
+      ) : null}
+      {query.isPending ? (
+        <Text style={{ color: colors.foreground }}>Loading spending…</Text>
+      ) : null}
+      {query.error ? (
+        <Text style={{ color: colors.statusDanger }}>
+          {query.error.message}
+        </Text>
+      ) : null}
+      {change.error ? (
+        <Text style={{ color: colors.statusDanger }}>
+          {change.error.message}
+        </Text>
+      ) : null}
+      {children((id) => {
+        const key = query.data?.keys.find((row) => row.id === id);
+        return key ? renderUsage(key) : null;
+      })}
       <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
         Claude’s reported costs cover tracked turns on this host. Remaining allowance is an upper estimate. Other apps, hosts, and unmeasured turns are excluded. The allowance does not change your Anthropic balance or enforce a spending cap.
       </Text>
-      <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 20 }}>
-        {children}
-      </View>
     </ScrollView>
   );
 }

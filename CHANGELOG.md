@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+## [1.3.4] - 2026-12-08
+
+- Group each key file, its spending, and its budget controls in a compact card.
 
 ## [1.3.3] - 2026-12-08
 
@@ -52,7 +55,7 @@
 - Installation instructions, a registry overview, MIT license, and automated checks.
 - Tag-driven GitHub releases with changelog notes, a source archive, checksum, and provenance attestation.
 
-[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.4...HEAD
 [1.1.0]: https://github.com/ywy50/paseo-claude-auth-switch/releases/tag/v1.1.0
 
 [1.1.1]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.0...v1.1.1

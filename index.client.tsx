@@ -20,7 +20,7 @@ export function Sidebar({ currentScreen, openScreen }: PluginSidebarItemProps) {
 }
 
 export function ClaudeApiScreen(props: PluginScreenProps) {
-  return <SpendingScreen {...props}><SettingsScreen {...props} embedded /></SpendingScreen>;
+  return <SpendingScreen {...props}>{(usageForKey) => <SettingsScreen {...props} embedded usageForKey={usageForKey} />}</SpendingScreen>;
 }
 
 export default function contribute(client: PluginClientContext) {
