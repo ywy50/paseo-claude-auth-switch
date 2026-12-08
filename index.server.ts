@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { SpendingLedger } from "./server/spending";
 import { SpendMonitor } from "./server/monitor";
-import { spending, newCycle } from "./shared/spending";
+import { spending, setCycleSpend, newCycle } from "./shared/spending";
 import { preferences } from "./shared/settings";
 import {
   state,
@@ -25,6 +25,7 @@ export default function contribute(server: PluginServerContext) {
   const file = join(dir, "modes.json");
   const ledger = new SpendingLedger(dir);
   const monitor = new SpendMonitor(ledger);
+  const switchBaselines = new Map<string, number>();
   const freshAgents = new Set<string>();
   let modes: Record<string, AuthMode> = {};
   const ready = readFile(file, "utf8")
@@ -87,6 +88,7 @@ export default function contribute(server: PluginServerContext) {
           request.agentId,
           selectedKeyId(selected),
           request.reason === "create" || freshAgents.has(request.agentId),
+          switchBaselines.get(request.agentId), true,
         );
         freshAgents.delete(request.agentId);
         void monitor.watch(context.paseo, request.agentId).catch(() => {});
@@ -126,6 +128,12 @@ export default function contribute(server: PluginServerContext) {
     await monitor.close(agent.id);
   });
   server.handle(spending, async () => ledger.summary(await configuredKeys()));
+  server.handle(setCycleSpend, async ({ keyId, amount }) => {
+    const key = (await configuredKeys()).find(key => key.id === keyId);
+    if (!key) throw new Error("Choose an available key file.");
+    await ledger.setCycleSpend(key, amount);
+    return { ok: true as const };
+  });
   server.handle(newCycle, async ({ keyId }) => {
     if (!(await configuredKeys()).some((key) => key.id === keyId))
       throw new Error("Choose an available key file.");
@@ -161,6 +169,8 @@ export default function contribute(server: PluginServerContext) {
       if (mode !== "regular") await key(mode);
       if ("lastUserMessageAt" in agent && !agent.lastUserMessageAt)
         freshAgents.add(agentId);
+      const priorCost = agent.lastUsage?.totalCostUsd;
+      if (priorCost !== undefined && priorCost > 0) switchBaselines.set(agentId, priorCost);
       modes[agentId] = mode;
       try {
         await save();
@@ -176,6 +186,8 @@ export default function contribute(server: PluginServerContext) {
       }
       return { ok: true as const };
     } finally {
+      switchBaselines.delete(agentId);
+      freshAgents.delete(agentId);
       locks.delete(agentId);
     }
   });

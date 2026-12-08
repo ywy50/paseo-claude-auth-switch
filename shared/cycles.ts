@@ -1,6 +1,7 @@
 export type CycleBudget = {
   allowanceUsd: number | null;
   billingDay: number;
+  billingTime?: string;
   timeZone: string;
 };
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -9,6 +10,7 @@ function localDate(at: number, zone: string) {
   if (!formatter) {
     formatter = new Intl.DateTimeFormat("en-US", {
       timeZone: zone,
+      hourCycle: "h23", hour: "2-digit", minute: "2-digit",
       year: "numeric",
       month: "numeric",
       day: "numeric",
@@ -18,21 +20,30 @@ function localDate(at: number, zone: string) {
   const parts = formatter.formatToParts(new Date(at));
   const get = (type: string) =>
     Number(parts.find((part) => part.type === type)!.value);
-  return { year: get("year"), month: get("month"), day: get("day") };
+  return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute") };
 }
-function boundary(year: number, month: number, day: number, zone: string) {
+function boundary(year: number, month: number, budget: CycleBudget) {
   const normalized = new Date(Date.UTC(year, month - 1, 1));
   year = normalized.getUTCFullYear();
   month = normalized.getUTCMonth() + 1;
-  day = Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate());
-  const target = year * 10000 + month * 100 + day;
-  let low = Date.UTC(year, month - 1, day) - 48 * 3600000,
-    high = low + 96 * 3600000;
-  while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2),
-      date = localDate(mid, zone),
-      stamp = date.year * 10000 + date.month * 100 + date.day;
-    if (stamp < target) low = mid;
+  const day = Math.min(budget.billingDay, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  const [hour, minute] = (budget.billingTime ?? "00:00").split(":").map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  function wallTime(at: number) {
+    const d = localDate(at, budget.timeZone);
+    return Date.UTC(d.year, d.month - 1, d.day, d.hour, d.minute);
+  }
+  // Sample offsets on both sides of a possible clock change.
+  const candidates = [-2, 2].map(days => {
+    const sample = target + days * 86400000;
+    return target - (wallTime(sample) - sample);
+  }).sort((a, b) => a - b);
+  for (const at of candidates) if (wallTime(at) === target) return at;
+  // A skipped local time starts the cycle at the first valid minute after the gap.
+  let [low, high] = candidates;
+  while (high - low > 60000) {
+    const mid = low + Math.floor((high - low) / 120000) * 60000;
+    if (wallTime(mid) < target) low = mid;
     else high = mid;
   }
   return high;
@@ -46,16 +57,15 @@ export function cycleWindow(
   const current = boundary(
     date.year,
     date.month,
-    budget.billingDay,
-    budget.timeZone,
+    budget,
   );
   const start =
     now >= current
       ? current
-      : boundary(date.year, date.month - 1, budget.billingDay, budget.timeZone);
+      : boundary(date.year, date.month - 1, budget);
   const end =
     now >= current
-      ? boundary(date.year, date.month + 1, budget.billingDay, budget.timeZone)
+      ? boundary(date.year, date.month + 1, budget)
       : current;
   return {
     start:

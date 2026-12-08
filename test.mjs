@@ -168,7 +168,7 @@ test("version 1 settings migrate without losing the configured file", () => {
       id: "default",
       name: "API key",
       path: "~/custom-key",
-      budget: { allowanceUsd: null, billingDay: 1, timeZone: "UTC" },
+      budget: { allowanceUsd: null, billingDay: 1, billingTime: "00:00", timeZone: "UTC" },
     },
   ]);
   assert.equal(preferences.schema.parse({}).keyFiles[0].path, DEFAULT_KEY_FILE);

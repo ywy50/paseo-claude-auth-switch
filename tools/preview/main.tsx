@@ -113,7 +113,7 @@ function App() {
           ) : settings ? (
             <section className="settings">
               <div className="section-title">Plugin settings</div>
-              <SettingsScreen {...hostProps} />
+              <ClaudeApiScreen {...hostProps} params={{}} />
             </section>
           ) : (
             <section className="session">

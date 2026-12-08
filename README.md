@@ -21,7 +21,7 @@ Enable plugins in Paseo's host settings if they are disabled. Both the daemon an
 
 Open an existing **Claude** session. Above its message composer, open **Claude: regular login** and choose **Use API key**. Choose **Use regular login** to switch back. For multiple keys, add named files in the plugin settings; the same session menu lists each one. Wait for the current turn to finish before switching. Choose the model through the session's normal model picker.
 
-Open **Claude API** in the upper-left sidebar for spending and budget settings.
+Open **Claude API keys** in the upper-left sidebar for spending and budget settings.
 
 ## Interface previews
 
@@ -47,7 +47,7 @@ It targets Paseo's built-in `claude` provider, including existing sessions. It d
 
 ## Configure API key files
 
-Open the plugin’s **Claude Auth Switch** settings page in Paseo. Each entry has a name and file path. Use **Add key file** to add another, then **Save key files** to save the list. Names must be nonempty and distinct; paths must be absolute or start with `~/`. The initial entry is named **API key** and uses `~/.secrets/paseo-claudeapi`.
+Open the plugin’s **Claude Auth Switch** settings page in Paseo. Each entry has a name and file path. Use **Add API key** to add another, then **Save changes** to save the list. Names must be nonempty and distinct; paths must be absolute or start with `~/`. The initial entry is named **API key** and uses `~/.secrets/paseo-claudeapi`.
 
 For example, name two entries **Personal** and **Work**, pointing to different key files. Open the authentication picker in the session you want to change and choose **Use API key: Personal** or **Use API key: Work**. The picker shows the selected key's name. Every session remembers its own choice, and you can switch directly between keys or back to regular login.
 
@@ -61,9 +61,9 @@ Empty lists, duplicate names, and relative or empty paths are rejected. The file
 
 ## API spending and monthly budgets
 
-Open **Claude API** in the upper-left sidebar to see each named key’s recorded spend across sessions, both for the current cycle and all time. The Claude authentication menu above the composer switches credentials.
+Open **Claude API keys** in the upper-left sidebar to see each named key’s recorded spend across sessions, both for the current cycle and all time. The Claude authentication menu above the composer switches credentials.
 
-Use **Budget and billing cycle** in the same key card to set an optional monthly USD allowance, rollover day, and time zone per key. A day beyond the end of a short month uses its last day. **Start new cycle now** resets the displayed cycle spend while preserving history and the next scheduled rollover. Unused allowance does not carry over.
+Use **Budget and billing cycle** in the same key card to set an optional monthly USD allowance, rollover day, hour, minute, and time zone per key. A day beyond the end of a short month uses its last day. **Start new cycle now** resets the displayed cycle spend while preserving history and the next scheduled rollover. Unused allowance does not carry over. Choose **Edit**, update **Current cycle spend (USD)**, then click **Save changes**. Future tracked usage adds to that amount. The correction also updates all-time spend and preserves session history.
 
 Remaining allowance is estimated by subtracting locally recorded Claude Code costs from your configured budget. It excludes usage outside this daemon, earlier usage, and turns whose cost could not be measured. It does not query Anthropic’s balance or add credits. Totals follow the named entry, so duplicate entries for the same secret are tracked separately. If several keys share an organization budget, allocate part of that budget to each. The spending ledger lives in `$PASEO_HOME/claude-auth/spending.json` and contains no secrets or prompts.
 

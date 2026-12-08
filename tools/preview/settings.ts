@@ -5,6 +5,7 @@ const demo = {
       id: "default",
       name: "Personal",
       path: "~/.secrets/paseo-claudeapi",
+      measuredCycle: true,
       lifetimeUsd: 72,
       cycleUsd: 38.5,
       allowanceUsd: 200,
@@ -18,6 +19,7 @@ const demo = {
       id: "work",
       name: "Work",
       path: "~/.secrets/work-claudeapi",
+      measuredCycle: true,
       lifetimeUsd: 18,
       cycleUsd: 9.75,
       allowanceUsd: 50,
@@ -35,8 +37,16 @@ export function demoSpending() {
   return structuredClone(demo);
 }
 export function useRpc(contract: { name: string }) {
-  return async (input: { keyId?: string }) => {
+  return async (input: { keyId?: string; amount?: number }) => {
     if (contract.name === "claude-auth.spending") return demoSpending();
+    if (contract.name === "claude-auth.set-cycle-spend") {
+      const row = demo.keys.find(key => key.id === input.keyId)!;
+      const amount = input.amount!;
+      row.lifetimeUsd += amount - row.cycleUsd;
+      row.cycleUsd = amount;
+      row.remainingUsd = Math.max(0, row.allowanceUsd - amount);
+      return {ok: true};
+    }
     if (contract.name === "claude-auth.new-cycle") {
       const key = demo.keys.find((key) => key.id === input.keyId);
       if (key) {

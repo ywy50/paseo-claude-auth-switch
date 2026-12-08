@@ -107,66 +107,87 @@ try {
     .filter({ hasText: "Claude: regular login" })
     .waitFor();
   await page.goto(base + "/?view=settings");
-  await page.getByRole("textbox", { name: "Key file 1 path" }).waitFor();
+  await page.getByRole("button", { name: "Edit key and budget for Personal" }).click();
+  await page.getByRole("textbox", { name: "API key file on host" }).waitFor();
   await page.locator(".frame").screenshot({ path: "assets/settings.png" });
-  await page.getByRole("button", { name: "Add key file", exact: true }).click();
-  await page.getByRole("textbox", { name: "Key file 3 name" }).fill("Personal");
+  await page.getByRole("button", { name: "Add API key", exact: true }).click();
+  await page.getByRole("textbox", { name: "Name in session picker", exact: true }).fill("Personal");
   await page
-    .getByRole("textbox", { name: "Key file 3 path" })
+    .getByRole("textbox", { name: "API key file on host" })
     .fill("~/keys/secondary");
+  const statusBox = await page.getByText("Unsaved changes", {exact: true}).boundingBox();
+  const saveBox = await page.getByRole("button", {name: "Save changes", exact: true}).boundingBox();
+  if (!statusBox || !saveBox || Math.abs(statusBox.x + statusBox.width / 2 - saveBox.x - saveBox.width / 2) > 1) throw Error("Unsaved changes must be centered over Save");
+  const editedCard = page.locator(".settings-card").filter({has: page.getByRole("textbox", {name: "Monthly budget (USD)"})});
+  if (await editedCard.getByRole("button", {name: "Save changes", exact: true}).count() !== 1) throw Error("Save must be inside the edited card");
+  await page.reload();
+  await page.getByText("Unsaved changes", {exact:true}).waitFor();
+  if (await page.getByRole("textbox", {name: "API key file on host"}).inputValue() !== "~/keys/secondary") throw Error("Reload lost the settings draft");
   if (
     await page
-      .getByRole("button", { name: "Save key files", exact: true })
+      .getByRole("button", { name: "Save changes", exact: true })
       .isEnabled()
   )
     throw new Error("Duplicate names must block saving.");
   await page
-    .getByRole("textbox", { name: "Key file 3 name" })
+    .getByRole("textbox", { name: "Name in session picker", exact: true })
     .fill("Secondary");
   await page
-    .getByRole("button", { name: "Save key files", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await page
     .getByText(
-      "Saved. Key choices will refresh in each session. Running sessions keep their credentials until reopened.",
+      "Changes saved",
       { exact: true },
     )
     .waitFor();
+  await page.getByRole("button", { name: "Edit key and budget for Work" }).click();
   await page
-    .getByRole("button", { name: "Remove key file 2", exact: true })
+    .getByRole("button", { name: "Remove key from picker", exact: true })
     .click();
+  await page.getByRole("button", {name: "Cancel", exact: true}).click();
+  await page.getByRole("button", {name: /UTC ▾/}).click();
+  await page.getByRole("textbox", {name: "Find time zone"}).fill("Tokyo");
+  await page.getByRole("button", {name: /Asia\/Tokyo/}).click();
+  await page.getByRole("button", {name: "Remove key from picker"}).click();
+  await page.getByRole("button", {name: "Confirm removal"}).click();
   await page
-    .getByRole("button", { name: "Save key files", exact: true })
+    .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await page
     .getByText(
-      "Saved. Key choices will refresh in each session. Running sessions keep their credentials until reopened.",
+      "Saved",
       { exact: true },
     )
     .waitFor();
-  if (
-    (await page
-      .getByRole("textbox", { name: "Key file 2 name" })
-      .inputValue()) !== "Secondary"
-  )
-    throw new Error("Removing a row must preserve the remaining key names.");
-  await page.getByRole("button", { name: "Claude API", exact: true }).click();
-  await page.getByText("≤ $161.50", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Edit key and budget for Secondary" }).waitFor();
+  await page.getByRole("button", { name: "Claude API keys", exact: true }).click();
+  await page.getByText("≤ $161.50", {exact:true}).waitFor();
   await page.locator(".frame").screenshot({ path: "assets/spending.png" });
+  await page.getByRole("button", { name: "Edit key and budget for Personal" }).click();
+  await page.getByRole("textbox", {name: "Current cycle spend (USD)"}).fill("154");
+  await page.getByRole("button", {name: "Save changes", exact: true}).click();
+  await page.getByText("Changes saved", {exact:true}).waitFor();
+  await page.getByText("$154.00", {exact:true}).waitFor();
+  await page.getByRole("textbox", {name: "Current cycle spend (USD)"}).waitFor({state:"hidden"});
+  await page.getByText("≤ $46.00", {exact:true}).waitFor();
+  await page.getByText("77% used", {exact:true}).waitFor();
+  await page.getByRole("button", { name: "Edit key and budget for Personal" }).click();
   await page
     .getByRole("button", { name: "Start new cycle for Personal", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Confirm new cycle", exact: true })
     .click();
-  await page.getByText("$0.00", { exact: true }).waitFor();
-  await page.getByText("$72.00", { exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Current cycle spend (USD)"]')?.value === "0");
+  await page.getByRole("button", {name:"Tracking details", exact:true}).first().click();
+  await page.getByText("All time: $187.50 recorded").waitFor();
   await page
-    .getByRole("textbox", { name: "Key file 1 allowance USD" })
+    .getByRole("textbox", { name: "Monthly budget (USD)" })
     .waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base + "/?view=usage&compact=1");
-  await page.getByText("≤ $161.50", { exact: true }).waitFor();
+  await page.getByText("≤ $161.50", {exact:true}).waitFor();
   if (
     await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -176,6 +197,25 @@ try {
   await page
     .locator(".frame")
     .screenshot({ path: "dist/preview/spending-compact.png" });
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 500], [1280, 720], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(base + "/?view=usage" + (width < 600 ? "&compact=1" : ""));
+    // Give the plugin a bounded host surface so its own scroll view handles short windows.
+    await page.addStyleTag({content: ".usage{position:fixed;inset:0;display:flex;flex-direction:column;padding:0;min-height:0;overflow:hidden}"});
+    await page.getByRole("button", {name: "Edit key and budget for Work"}).click();
+    await page.getByRole("textbox", {name: "Monthly budget (USD)"}).fill("90");
+    const save = page.getByRole("button", {name: "Save changes", exact:true});
+    await save.scrollIntoViewIfNeeded();
+    const inside = el => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1;
+    };
+    if (!await save.evaluate(inside)) throw Error("Save clipped at " + width + "x" + height);
+    await save.click();
+    const note = page.getByText("Changes saved", {exact:true});
+    await note.scrollIntoViewIfNeeded();
+    if (!await note.evaluate(inside)) throw Error("Confirmation clipped at " + width + "x" + height);
+  }
   await page.goto(base + "/icon");
   await page.setViewportSize({ width: 256, height: 256 });
   await page.screenshot({ path: "assets/icon.png", omitBackground: true });

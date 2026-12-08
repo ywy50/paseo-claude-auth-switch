@@ -16,6 +16,7 @@ export const keyPath = z
 export const budgetSchema = z.object({
   allowanceUsd: z.number().finite().nonnegative().nullable().default(null),
   billingDay: z.number().int().min(1).max(31).default(1),
+  billingTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("00:00"),
   timeZone: z
     .string()
     .trim()
@@ -34,9 +35,14 @@ export const keyFileSchema = z.object({
   id: keyId,
   name: z.string().trim().min(1, "Give each key file a name."),
   path: keyPath,
+  priorSpend: z.object({
+    earlierUsd: z.number().finite().nonnegative(),
+    cycleUsd: z.number().finite().nonnegative(),
+    at: z.number().int().nonnegative(),
+  }).optional(),
   budget: budgetSchema.default({
     allowanceUsd: null,
-    billingDay: 1,
+    billingDay: 1, billingTime: "00:00",
     timeZone: "UTC",
   }),
 });
@@ -46,7 +52,7 @@ export const defaultKeyFiles: KeyFile[] = [
     id: "default",
     name: "API key",
     path: DEFAULT_KEY_FILE,
-    budget: { allowanceUsd: null, billingDay: 1, timeZone: "UTC" },
+    budget: { allowanceUsd: null, billingDay: 1, billingTime: "00:00", timeZone: "UTC" },
   },
 ];
 

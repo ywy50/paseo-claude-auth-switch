@@ -21,7 +21,7 @@ export function Sidebar({ currentScreen, openScreen }: PluginSidebarItemProps) {
 }
 
 export function ClaudeApiScreen(props: PluginScreenProps) {
-  return <SpendingScreen {...props}>{(usageForKey) => <SettingsScreen {...props} embedded usageForKey={usageForKey} />}</SpendingScreen>;
+  return <SpendingScreen {...props}>{(usageForKey, heading) => <SettingsScreen heading={heading} {...props} embedded usageForKey={usageForKey} />}</SpendingScreen>;
 }
 
 export default function contribute(client: PluginClientContext) {
@@ -29,16 +29,16 @@ export default function contribute(client: PluginClientContext) {
     id: "credentials",
     title: "Claude Auth Switch",
     icon: "KeyRound",
-    Component: SettingsScreen,
+    Component: (props) => <ClaudeApiScreen {...props} params={{}} />,
   });
   const stopScreen = client.addScreen({
     id: "usage",
-    title: "Claude API",
+    title: "Claude API keys",
     Component: ClaudeApiScreen,
   });
   const stopSidebar = client.addSidebarHeaderItem({
     id: "claude-api",
-    title: "Claude API",
+    title: "Claude API keys",
     Component: Sidebar,
   });
   const stopControls = contributeControls(client, { checked: SelectedRegularLoginIcon, unchecked: RegularLoginIcon });

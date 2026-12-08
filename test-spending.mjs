@@ -237,3 +237,37 @@ test("corrupted spend state is reported rather than silently resetting totals", 
     const damaged = new SpendingLedger(dir, () => clock.now);
     await assert.rejects(damaged.summary(config()));
   }));
+
+test("same-key reopen and credential switch measure only the change from a known baseline", () =>
+  fixture(async (ledger) => {
+    await ledger.bind("a", "personal");
+    await ledger.observe("a", "first", 100);
+    assert.equal(row(await ledger.summary(config())).measuredCycle, false);
+    await ledger.bind("a", "personal", false, undefined, true);
+    await ledger.observe("a", "second", 102);
+    await ledger.bind("a", "work", false, 102);
+    await ledger.observe("a", "third", 103);
+    const report = await ledger.summary(config());
+    assert.equal(row(report).cycleUsd, 2);
+    assert.equal(row(report, "work").cycleUsd, 1);
+    assert.equal(row(report).measuredCycle, true);
+  }));
+
+test("setting cycle spend replaces the total and subsequent turns add to it", async () => {
+  await fixture(async (ledger, clock, dir) => {
+    const keys = config();
+    await ledger.bind("agent", keys[0].id, true);
+    await ledger.observe("agent", "first", 10);
+    await ledger.setCycleSpend(keys[0], 80);
+    await ledger.observe("agent", "second", 12);
+    const result = await new SpendingLedger(dir, () => clock.now).summary(keys);
+    assert.equal(result.keys[0].cycleUsd, 82);
+    assert.equal(result.keys[0].lifetimeUsd, 82);
+    assert.equal(result.sessions.agent, 12);
+    await ledger.setCycleSpend(keys[0], 5);
+    assert.equal((await ledger.summary(keys)).keys[0].cycleUsd, 5);
+    await ledger.reset(keys[0].id);
+    assert.equal((await ledger.summary(keys)).keys[0].cycleUsd, 0);
+    assert.equal((await ledger.summary(keys)).keys[0].lifetimeUsd, 5);
+  });
+});

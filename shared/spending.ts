@@ -5,6 +5,7 @@ export const spendingRow = z.object({
   id: z.string(),
   name: z.string(),
   path: z.string(),
+  measuredCycle: z.boolean(),
   lifetimeUsd: z.number(),
   cycleUsd: z.number(),
   allowanceUsd: z.number().nullable(),
@@ -24,6 +25,11 @@ export const spending = defineRpc({
   name: "claude-auth.spending",
   input: z.object({}),
   output: spendingState,
+});
+export const setCycleSpend = defineRpc({
+  name: "claude-auth.set-cycle-spend",
+  input: z.object({ keyId: z.string(), amount: z.number().finite().nonnegative() }),
+  output: z.object({ ok: z.literal(true) }),
 });
 export const newCycle = defineRpc({
   name: "claude-auth.new-cycle",

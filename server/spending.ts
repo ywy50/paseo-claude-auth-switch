@@ -24,9 +24,10 @@ const ledgerSchema = z.object({
   bindings: z.record(z.string(), bindingSchema),
   epochs: z.record(z.string(), bindingSchema).default({}),
   samples: z.array(sampleSchema),
+  corrections: z.array(z.object({ keyId: z.string(), at: z.number(), delta: z.number() })).default([]),
   resets: z.record(
     z.string(),
-    z.object({ at: z.number(), after: z.number().int().nonnegative() }),
+    z.object({ correctionCount: z.number().optional(), at: z.number(), after: z.number().int().nonnegative() }),
   ),
 });
 type Ledger = z.infer<typeof ledgerSchema>;
@@ -38,6 +39,7 @@ export class SpendingLedger {
     epochs: {},
     samples: [],
     resets: {},
+    corrections: [],
   };
   private pending = Promise.resolve();
   private readonly ready: Promise<void>;
@@ -75,10 +77,12 @@ export class SpendingLedger {
     this.pending = task;
     return task;
   }
-  async bind(agentId: string, keyId: string | null, fresh = false) {
+  async bind(agentId: string, keyId: string | null, fresh = false, baseline?: number, resume = false) {
     const epoch = randomUUID();
     await this.change((data) => {
-      data.bindings[agentId] = { keyId, epoch, lastTotal: fresh ? 0 : null };
+      const prior = data.bindings[agentId];
+      const lastTotal = fresh ? 0 : baseline !== undefined && Number.isFinite(baseline) && baseline >= 0 ? baseline : resume && prior?.keyId === keyId ? prior.lastTotal : null;
+      data.bindings[agentId] = { keyId, epoch, lastTotal };
       data.epochs[epoch] = { ...data.bindings[agentId] };
     });
     return epoch;
@@ -143,15 +147,25 @@ export class SpendingLedger {
   }
   async reset(keyId: string) {
     await this.change((data) => {
-      data.resets[keyId] = { at: this.now(), after: data.samples.length };
+      data.resets[keyId] = { at: this.now(), after: data.samples.length, correctionCount: data.corrections.length };
+    });
+  }
+  async setCycleSpend(key: KeyFile, amount: number) {
+    if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a nonnegative USD amount.");
+    await this.change(data => {
+      const now = this.now();
+      const current = this.snapshot([key], data, now).keys[0].cycleUsd;
+      data.corrections.push({ keyId: key.id, at: now, delta: money(amount - current) });
     });
   }
   async summary(keys: KeyFile[]): Promise<SpendingState> {
     await this.pending;
     await this.ready;
-    const now = this.now();
+    return this.snapshot(keys, this.data, this.now());
+  }
+  private snapshot(keys: KeyFile[], data: Ledger, now: number): SpendingState {
     const sessions: Record<string, number> = {};
-    for (const sample of this.data.samples)
+    for (const sample of data.samples)
       if (sample.costUsd !== null && sample.at <= now)
         sessions[sample.agentId] = money(
           (sessions[sample.agentId] ?? 0) + sample.costUsd,
@@ -163,13 +177,13 @@ export class SpendingLedger {
         const { start, end } = cycleWindow(
           now,
           key.budget,
-          this.data.resets[key.id]?.at,
+          data.resets[key.id]?.at,
         );
-        const samples = this.data.samples.filter(
+        const samples = data.samples.filter(
           (sample) => sample.keyId === key.id && sample.at <= now,
         );
-        const reset = this.data.resets[key.id];
-        const cycle = this.data.samples.filter(
+        const reset = data.resets[key.id];
+        const cycle = data.samples.filter(
           (sample, index) =>
             sample.keyId === key.id &&
             sample.at >= start &&
@@ -179,13 +193,21 @@ export class SpendingLedger {
         );
         const sum = (rows: typeof samples) =>
           money(rows.reduce((total, row) => total + (row.costUsd ?? 0), 0));
-        const cycleUsd = sum(cycle),
+        const opening = key.priorSpend;
+        const openingThisCycle = opening && opening.at >= start && opening.at < end &&
+          (!reset || opening.at > reset.at) ? opening.cycleUsd : 0;
+        const corrections = data.corrections.filter(row => row.keyId === key.id && row.at <= now);
+        const currentCorrections = data.corrections.slice(reset?.correctionCount ?? 0)
+          .filter(row => row.keyId === key.id && row.at >= start && row.at <= now);
+        const adjustment = (rows: typeof corrections) => rows.reduce((sum, row) => sum + row.delta, 0);
+        const cycleUsd = money(sum(cycle) + openingThisCycle + adjustment(currentCorrections)),
           allowance = key.budget.allowanceUsd;
         return {
           id: key.id,
           name: key.name,
           path: key.path,
-          lifetimeUsd: sum(samples),
+          measuredCycle: currentCorrections.length > 0 || openingThisCycle > 0 || cycle.some((s) => s.costUsd !== null),
+          lifetimeUsd: money(sum(samples) + adjustment(corrections) + (opening?.earlierUsd ?? 0) + (opening?.cycleUsd ?? 0)),
           cycleUsd,
           allowanceUsd: allowance,
           remainingUsd:

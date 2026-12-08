@@ -1,6 +1,13 @@
 # Changelog
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-08
+
+- Set a key’s current billing-cycle spend to a known total. Future tracked usage adds to it, and session history is preserved.
+- Choose the exact monthly reset day, hour, minute, and time zone for each key. Existing schedules keep their midnight reset.
+- Manage key files, spend, and budgets in one card. Save applies settings and spend corrections together, unfinished drafts survive a reload, and removing a key requires confirmation.
+
 ## [1.3.8] - 2026-12-08
 
 - Remove the Claude API spending report from the context-window popup. Spending and budgets remain available in the Claude API sidebar page.
@@ -64,7 +71,8 @@
 - Installation instructions, a registry overview, MIT license, and automated checks.
 - Tag-driven GitHub releases with changelog notes, a source archive, checksum, and provenance attestation.
 
-[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.8...HEAD
+[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.8...v1.4.0
 [1.1.0]: https://github.com/ywy50/paseo-claude-auth-switch/releases/tag/v1.1.0
 
 [1.1.1]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.0...v1.1.1

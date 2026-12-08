@@ -240,3 +240,11 @@ footer {
     font-size: 15px;
   }
 }
+
+.settings-card { border: 1px solid #39403d; border-radius: 8px; overflow: hidden; background: #202522; }
+.native-row { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:11px 14px; }
+.native-row + .native-row { border-top:1px solid #39403d; }
+.native-row > div:first-child { min-width:0; }
+.native-row small { display:block; color:#a7b2ac; overflow-wrap:anywhere; margin-top:3px; }
+.native-row input { width:47%; min-width:0; padding:6px; color:inherit; background:#191e1b; border:1px solid #414943; border-radius:5px; }
+.native-section > strong { display:block; margin:0 0 6px 4px; }

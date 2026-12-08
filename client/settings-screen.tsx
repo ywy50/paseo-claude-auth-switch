@@ -1,40 +1,147 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import { cycleWindow } from "../shared/cycles";
+import { setCycleSpend } from "../shared/spending";
+import { useRpc, useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
+import { SettingsCard, SettingsInput, SettingsRow } from "@getpaseo/plugin/client/ui";
 import { preferences, defaultKeyFiles, type KeyFile } from "../shared/settings";
 
-type Draft = KeyFile & { amount: string; day: string; zone: string };
+type Draft = KeyFile & { spend?: string; amount: string; day: string; time: string; zone: string };
 const draft = (key: KeyFile): Draft => ({
   ...key,
   amount:
     key.budget.allowanceUsd === null ? "" : String(key.budget.allowanceUsd),
+  time: key.budget.billingTime ?? "00:00",
   day: String(key.budget.billingDay),
   zone: key.budget.timeZone,
 });
-export function SettingsScreen({ theme, layout, embedded, usageForKey }: PluginSurfaceProps & { embedded?: boolean; usageForKey?: (id: string) => React.ReactNode }) {
+
+
+function nextResetDate(key: Draft) {
+  const day = Number(key.day);
+  if (!Number.isInteger(day) || day < 1 || day > 31) return "";
+  const { end } = cycleWindow(Date.now(), {
+    ...key.budget, billingDay: day, billingTime: key.time || "00:00", timeZone: key.zone,
+  });
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: key.zone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(end);
+  return ["year", "month", "day"].map(type => parts.find(part => part.type === type)?.value).join("-");
+}
+
+function KeyActions({ dangerColor, name, disabled, remove, buttonStyle, buttonText }: {
+  dangerColor: string; name: string; disabled: boolean; remove: () => void;
+  buttonStyle: React.ComponentProps<typeof Pressable>["style"];
+  buttonText: React.ComponentProps<typeof Text>["style"];
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return <View style={{ gap: 8 }}>
+    {confirming && <Text style={buttonText}>Remove {name} from the session picker?</Text>}
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {confirming && <Pressable accessibilityRole="button" style={buttonStyle} onPress={() => setConfirming(false)}><Text style={buttonText}>Cancel</Text></Pressable>}
+      <Pressable accessibilityRole="button" disabled={disabled} style={buttonStyle} onPress={() => confirming ? remove() : setConfirming(true)}>
+        <Text style={[buttonText, { color: dangerColor }]}>{confirming ? "Confirm removal" : "Remove key from picker"}</Text>
+      </Pressable>
+    </View>
+  </View>;
+}
+
+function ZonePicker({ value, select, colors }: { value: string; select: (zone: string) => void; colors: PluginSurfaceProps["theme"]["colors"] }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const catalog = (Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  const query = search.trim();
+  const zones = new Set([local, value, "UTC", ...catalog]);
+  if (query) {
+    try { zones.add(new Intl.DateTimeFormat("en", { timeZone: query }).resolvedOptions().timeZone); } catch { /* Partial search. */ }
+  }
+  const matches = [...zones].filter(zone => zone.toLowerCase().replaceAll("_", " ").includes(query.toLowerCase().replaceAll("_", " "))).slice(0, 8);
+  const label = { color: colors.foreground, fontSize: 13 };
+  const border = { borderWidth: 1, borderColor: colors.border, borderRadius: 6 };
+  return <SettingsRow label="Billing cycle time zone">
+    <View style={{ width: 228, maxWidth: "100%", gap: 4 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+        style={[border, { padding: 8 }]} onPress={() => { setSearch(""); setOpen(!open); }}>
+        <Text style={label}>{value} {open ? "▴" : "▾"}</Text>
+      </Pressable>
+      {open && <View style={[border, { padding: 6, gap: 4 }]}>
+        <TextInput autoFocus accessibilityLabel="Find time zone" placeholder="Search city or region"
+          placeholderTextColor={colors.foregroundMuted} value={search} onChangeText={setSearch}
+          style={[label, { backgroundColor: colors.surface2, borderRadius: 4, padding: 8 }]} />
+        {matches.map(zone => <Pressable key={zone} accessibilityRole="button"
+          accessibilityState={{ selected: zone === value }} style={[border, { padding: 8 }]}
+          onPress={() => { select(zone); setOpen(false); }}>
+          <Text style={label}>{zone === value ? "✓ " : "Use "}{zone}</Text>
+          {zone === local && <Text style={{ color: colors.foregroundMuted, fontSize: 12 }}>Device time zone</Text>}
+        </Pressable>)}
+        {!matches.length && <Text style={label}>No matching time zones</Text>}
+      </View>}
+    </View>
+  </SettingsRow>;
+}
+
+type PendingSettings = { keys: Draft[]; editing: string | null; base: string };
+const pendingSettings = new Map<string, PendingSettings>();
+
+export function SettingsScreen({ host, theme, layout, embedded, heading, usageForKey }: PluginSurfaceProps & { heading?: React.ReactNode; embedded?: boolean; usageForKey?: (id: string, editing: boolean, spend: string | undefined, onSpend: (value: string) => void) => React.ReactNode }) {
   const colors = theme.colors;
-  const inputStyle = {
-    color: colors.foreground,
-    borderColor: colors.border,
-    borderWidth: 1,
-    padding: 8,
-    borderRadius: 6,
-  };
   const buttonStyle = {
-    padding: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
     alignSelf: "flex-start" as const,
     borderWidth: 1,
-    borderColor: colors.accent,
+    borderColor: colors.border,
     borderRadius: 6,
   };
+  const buttonText = { color: colors.foreground, fontSize: 13, fontWeight: "400" as const };
+  const actionRow = { flexDirection: "row" as const, flexWrap: "wrap" as const, alignItems: "center" as const, gap: 8 };
+  const correct = useRpc(setCycleSpend);
+  const queries = useQueryClient();
+  const [applying, setApplying] = useState(false);
+  const [failure, setFailure] = useState("");
   const settings = useSettings(preferences);
   const [keys, setKeys] = useState<Draft[]>(() => defaultKeyFiles.map(draft));
-  const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(null), 3000);
+    return () => clearTimeout(timer);
+  }, [saved]);
   const current =
     settings.status === "ready" ? settings.values.keyFiles : undefined;
+  const cacheKey = "claude-auth:draft:" + (host?.id ?? "preview");
+  const base = JSON.stringify(current);
+  const [loaded, setLoaded] = useState("");
+  const [original, setOriginal] = useState("");
   useEffect(() => {
-    if (current) setKeys(current.map(draft));
-  }, [current]);
+    if (!current || loaded === cacheKey) return;
+    let pending = pendingSettings.get(cacheKey);
+    if (!pending) {
+      try { pending = JSON.parse(globalThis.sessionStorage?.getItem(cacheKey) || "null"); } catch {}
+    }
+    setKeys(pending?.keys ?? current.map(draft));
+    setEditing(pending?.editing ?? null);
+    setOriginal(pending?.base ?? base);
+    setLoaded(cacheKey);
+  }, [current, loaded, cacheKey, base]);
+  const dirty = loaded === cacheKey && JSON.stringify(keys) !== JSON.stringify(current?.map(draft));
+  function clearDraft() {
+    pendingSettings.delete(cacheKey);
+    try { globalThis.sessionStorage?.removeItem(cacheKey); } catch {}
+  }
+  useEffect(() => {
+    if (!dirty) return;
+    const pending = { keys, editing, base: original };
+    pendingSettings.set(cacheKey, pending);
+    try { globalThis.sessionStorage?.setItem(cacheKey, JSON.stringify(pending)); } catch {}
+  }, [dirty, keys, editing, original, cacheKey]);
+  useEffect(() => {
+    if (loaded === cacheKey && !dirty) clearDraft();
+  }, [dirty, loaded, cacheKey]);
   if (settings.status !== "ready")
     return (
       <Text style={{ color: colors.foreground }}>
@@ -46,6 +153,7 @@ export function SettingsScreen({ theme, layout, embedded, usageForKey }: PluginS
       ...key,
       budget: {
         allowanceUsd: key.amount.trim() ? Number(key.amount) : null,
+        billingTime: key.time,
         billingDay: Number(key.day),
         timeZone: key.zone,
       },
@@ -55,172 +163,197 @@ export function SettingsScreen({ theme, layout, embedded, usageForKey }: PluginS
     setKeys((previous) =>
       previous.map((key) => (key.id === id ? { ...key, ...values } : key)),
     );
-    setSaved(false);
+    setSaved(null);
   }
-  const content = (
-    <>
-      {!embedded && <Text style={{ color: colors.foreground, fontSize: 20 }}>Key files and budgets</Text>}
-      <Text style={{ color: colors.foregroundMuted }}>
-        Name each key file, then choose it directly from a Claude session. Paths
-        refer to the Paseo daemon machine; ~/ uses that machine’s home
-        directory.
-      </Text>
-      {keys.map((key, index) => (
-        <View
-          key={key.id}
-          style={{
-            gap: 8,
-            padding: 12,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 6,
-          }}
-        >
-          <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>{key.name.trim() || "New key file"}</Text>
-          <Text style={{ color: colors.foregroundMuted }}>Key name</Text>
-          <TextInput
-            accessibilityLabel={`Key file ${index + 1} name`}
-            placeholder="Personal or Work"
-            placeholderTextColor={colors.foregroundMuted}
-            value={key.name}
-            onChangeText={(name) => update(key.id, { name })}
-            style={inputStyle}
-          />
-          <Text style={{ color: colors.foregroundMuted }}>Key file path</Text>
-          <TextInput
-            accessibilityLabel={`Key file ${index + 1} path`}
-            value={key.path}
-            onChangeText={(path) => update(key.id, { path })}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={inputStyle}
-          />
-          {usageForKey?.(key.id)}
-          <Text style={{ color: colors.foreground, fontWeight: "600" }}>Budget and billing cycle</Text>
-          <View
-            style={{
-              flexDirection: layout.compact ? "column" : "row",
-              gap: 12,
-            }}
-          >
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ color: colors.foregroundMuted }}>
-                Monthly allowance (USD, optional)
-              </Text>
-              <TextInput
-                accessibilityLabel={`Key file ${index + 1} allowance USD`}
-                placeholder="No allowance set"
-                placeholderTextColor={colors.foregroundMuted}
-                value={key.amount}
-                onChangeText={(amount) => update(key.id, { amount })}
-                keyboardType="decimal-pad"
-                style={inputStyle}
-              />
-            </View>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ color: colors.foregroundMuted }}>
-                Billing cycle day (1–31)
-              </Text>
-              <TextInput
-                accessibilityLabel={`Key file ${index + 1} billing day`}
-                value={key.day}
-                onChangeText={(day) => update(key.id, { day })}
-                keyboardType="number-pad"
-                style={inputStyle}
-              />
-            </View>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ color: colors.foregroundMuted }}>Billing time zone</Text>
-              <TextInput
-                accessibilityLabel={`Key file ${index + 1} time zone`}
-                value={key.zone}
-                onChangeText={(zone) => update(key.id, { zone })}
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={inputStyle}
-              />
-            </View>
-          </View>
-          <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
-            The allowance is your planning budget, not a provider balance. Short
-            months use their last day. No credit carries forward. Shared
-            organization credits should be allocated between keys rather than
-            entered in full for each.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Remove key file ${index + 1}`}
-            disabled={settings.saving}
-            onPress={() => {
-              setKeys((previous) =>
-                previous.filter((candidate) => candidate.id !== key.id),
-              );
-              setSaved(false);
-            }}
-          >
-            <Text style={{ color: colors.statusWarning }}>Remove</Text>
-          </Pressable>
-        </View>
-      ))}
-      <Pressable
-        accessibilityRole="button"
-        disabled={settings.saving}
-        onPress={() => {
-          setKeys((previous) => [
-            ...previous,
-            draft({
-              ...defaultKeyFiles[0],
-              id: `key-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-              name: "",
-              path: "",
-            }),
-          ]);
-          setSaved(false);
-        }}
-        style={buttonStyle}
-      >
-        <Text style={{ color: colors.foreground }}>Add key file</Text>
-      </Pressable>
+
+  const invalidSpend = keys.some(key => key.spend !== undefined && (!/^\d+(?:\.\d+)?$/.test(key.spend.trim()) || !Number.isFinite(Number(key.spend))));
+  const saveControls = <>
+      {invalidSpend && <Text style={buttonText}>Enter a nonnegative USD amount.</Text>}
+      {!!failure && <Text style={buttonText}>{failure}</Text>}
       {!validation.success ? (
-        <Text style={{ color: colors.statusWarning }}>
+        <Text style={{ color: colors.statusWarning, fontSize: 13 }}>
           {validation.error.issues[0].message}
         </Text>
       ) : null}
       {settings.saveError ? (
-        <Text style={{ color: colors.statusWarning }}>
+        <Text style={{ color: colors.statusWarning, fontSize: 13 }}>
           {settings.saveError}
         </Text>
       ) : null}
-      <Text style={{ color: colors.foregroundMuted }}>
-        Removing an entry never substitutes another key or deletes its spending
-        history. Choose an available key or regular login before reopening an
-        affected session.
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        disabled={settings.saving || !validation.success}
-        onPress={async () => {
-          if (validation.success)
-            setSaved(await settings.save(validation.data, settings.revision));
-        }}
-        style={buttonStyle}
-      >
-        <Text style={{ color: colors.foreground }}>
-          {settings.saving ? "Saving…" : "Save key files"}
-        </Text>
-      </Pressable>
-      {saved ? (
-        <Text style={{ color: colors.statusSuccess }}>
-          Saved. Key choices will refresh in each session. Running sessions keep
-          their credentials until reopened.
-        </Text>
-      ) : null}
+      {dirty && original !== base && <Text style={buttonText}>Host settings changed. Discard this draft to reload.</Text>}
+      {(<View style={[actionRow, {justifyContent: "flex-end", alignItems: "flex-end"}]}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!dirty || applying || settings.saving}
+            onPress={() => {
+              clearDraft(); setOriginal(base); if (current) setKeys(current.map(draft));
+              setSaved(null);
+              setEditing(null);
+            }}
+            style={[buttonStyle, { alignSelf: "flex-end" }]}
+          >
+            <Text style={buttonText}>Discard changes</Text>
+          </Pressable>
+          <View style={{alignItems: "center", gap: 4}}>
+            {dirty && <Text accessibilityLiveRegion="polite" style={{color: colors.foregroundMuted, fontSize: 12}}>Unsaved changes</Text>}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!dirty || applying || settings.saving || invalidSpend || !validation.success || original !== base}
+            onPress={async () => {
+              if (!validation.success || applying) return;
+              setApplying(true);
+              setFailure("");
+              try {
+                const next = validation.data.keyFiles;
+                if (JSON.stringify(next) !== base) {
+                  if (!await settings.save(validation.data, settings.revision)) return;
+                  setOriginal(JSON.stringify(next));
+                }
+                for (const key of keys) {
+                  if (key.spend === undefined) continue;
+                  await correct({keyId: key.id, amount: Number(key.spend)});
+                  setKeys(previous => previous.map(item => item.id === key.id ? {...item, spend: undefined} : item));
+                }
+                await queries.invalidateQueries({queryKey: ["claude-spending"]});
+                clearDraft();
+                setKeys(next.map(draft));
+                setSaved(next.some(key => key.id === editing) ? editing : "removed:key");
+                setEditing(null);
+              } catch (error) {
+                setFailure(error instanceof Error ? error.message : "Could not save changes.");
+              } finally {
+                setApplying(false);
+              }
+            }}
+            style={[buttonStyle, { alignSelf: "center", backgroundColor: colors.foreground, opacity: dirty && validation.success ? 1 : 0.45 }]}
+          >
+            <Text style={[buttonText, {color: colors.surface0}]}>
+              {settings.saving || applying ? "Saving…" : "Save changes"}
+            </Text>
+          </Pressable>
+          </View>
+        </View>
+      )}
+  </>;
+  const content = (
+    <>
+      {!embedded && <Text style={{ color: colors.foreground, fontSize: 20 }}>Key files and budgets</Text>}
+
+
+      {dirty && !keys.some(key => key.id === editing) && saveControls}
+      {keys.map((key) => (
+        <SettingsCard key={key.id}>
+            <SettingsRow label={key.name.trim() || "New key file"} hint={key.path || "Choose a file on the daemon host"}>
+              <View style={actionRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Edit key and budget for ${key.name}`} accessibilityState={{ expanded: editing === key.id }} style={buttonStyle} onPress={() => setEditing(editing === key.id ? null : key.id)}>
+                <Text style={buttonText}>{editing === key.id ? "Hide settings" : "Edit"}</Text>
+              </Pressable>
+              </View>
+            </SettingsRow>
+
+            {usageForKey && <View style={{ paddingHorizontal: 14, paddingBottom: 12 }}>{usageForKey(key.id, editing === key.id, key.spend, spend => update(key.id, { spend }))}</View>}
+          {saved === key.id && editing !== key.id && (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 5, paddingRight: 16, paddingVertical: 8 }}>
+              <Text aria-hidden style={{ color: colors.statusSuccess, opacity: 0.7, fontSize: 12 }}>✓</Text>
+              <Text accessibilityLiveRegion="polite" style={{ color: colors.foregroundMuted, fontSize: 12 }}>Changes saved</Text>
+            </View>
+          )}
+          {editing === key.id && (
+            <View style={{ borderTopWidth: 1, borderColor: colors.border }}>
+                  <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: 14, fontWeight: "600" }}>Session authentication</Text>
+              </View>
+                  <SettingsInput label="Name in session picker" initialValue={key.name} onChangeText={(name) => update(key.id, { name })} />
+                  <SettingsInput label="API key file on host" initialValue={key.path} onChangeText={(path) => update(key.id, { path })} />
+              <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, borderTopWidth: 1, borderColor: colors.border }}>
+                <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: 14, fontWeight: "600" }}>Budget and billing cycle</Text>
+              </View>
+                  <SettingsInput label="Monthly budget (USD)" placeholder="Optional" initialValue={key.amount} onChangeText={(amount) => update(key.id, { amount })} />
+                  {Platform.OS === "web" ? <SettingsRow label="Next monthly budget reset">
+                    <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                      <input aria-label="Next monthly budget reset date" type="date" value={nextResetDate(key)}
+                        style={{ padding: 6, borderRadius: 5, border: "1px solid " + colors.border, background: colors.surface2, color: colors.foreground }}
+                        onChange={event => {
+                          const date = event.target.value;
+                          if (date) update(key.id, { day: String(Number(date.split("-")[2])) });
+                        }} />
+                      <Text style={buttonText}>at</Text>
+                      <input aria-label="Billing cycle start time" type="time" step={60} value={key.time}
+                        style={{ padding: 6, borderRadius: 5, border: "1px solid " + colors.border, background: colors.surface2, color: colors.foreground }}
+                        onChange={event => update(key.id, { time: event.target.value })} />
+                    </View>
+                  </SettingsRow> : <>
+                    <SettingsInput label="Monthly budget reset day" hint={"Next reset: " + nextResetDate(key)} initialValue={key.day} onChangeText={day => update(key.id, { day })} />
+                    <SettingsInput label="Start time (24-hour HH:MM)" initialValue={key.time} onChangeText={time => update(key.id, { time })} />
+                  </>}
+                  <ZonePicker value={key.zone} select={(zone) => update(key.id, { zone })} colors={colors} />
+
+              <View style={[actionRow, { alignItems: "flex-end", paddingHorizontal: 16, paddingVertical: 12 }]}>
+              <KeyActions dangerColor={colors.statusDanger} name={key.name.trim() || key.path || "this key"} disabled={settings.saving} buttonStyle={buttonStyle} buttonText={buttonText} remove={() => {
+                setKeys(previous => previous.filter(candidate => candidate.id !== key.id));
+                setSaved(null);
+              }} />
+                <View style={{ marginLeft: "auto", maxWidth: "100%", gap: 4 }}>{saveControls}</View>
+              </View>
+            </View>
+          )}
+        </SettingsCard>
+      ))}
+        <Pressable style={{ alignSelf: "flex-start" }} accessibilityRole="button" accessibilityLabel="How tracking works" accessibilityState={{ expanded: help }} hitSlop={8} onPress={() => setHelp(!help)}>
+          <Text style={{ color: colors.foreground, fontSize: 13 }}>{help ? "▾" : "▸"}  How tracking works</Text>
+        </Pressable>
+      {help && (
+        <View style={{ gap: 12 }}>
+          {[
+            ["What counts as spend?", "Paseo adds up the costs Claude reports for this key on this host. Usage in other apps, on other hosts, or in turns without a reported cost is missing from the total."],
+            ["How much is left?", "Paseo subtracts recorded spend from the monthly budget you enter. If multiple keys share one organization budget, give each key its share."],
+            ["When does the budget reset?", "Your budget resets in full on the day and time you choose. Unused budget doesn’t carry over. If you choose the 31st, a shorter month resets on its last day."],
+            ["Which key does a session use?", "The file path is on the machine running Paseo’s daemon. Saving updates the session picker. A running session keeps its current credentials until you reopen it."],
+            ["What if I remove a key?", "Paseo keeps its spending history. For sessions using that key, choose another key or regular login before reopening them."],
+          ].map(([question, answer]) => (
+            <View key={question} style={{ gap: 3 }}>
+              <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: "600" }}>{question}</Text>
+              <Text style={{ color: colors.foregroundMuted, fontSize: 13, lineHeight: 19 }}>{answer}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <View style={[actionRow, { justifyContent: "flex-end" }]}>
+        {saved === "removed:key" && <Text accessibilityLiveRegion="polite" style={{ color: colors.foregroundMuted, fontSize: 12 }}>Saved</Text>}
+        <Pressable
+          accessibilityRole="button" accessibilityLabel="Add API key"
+          disabled={settings.saving}
+          onPress={() => {
+            const id = `key-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+            setEditing(id);
+            setKeys((previous) => [
+              ...previous,
+              draft({
+                ...defaultKeyFiles[0],
+                id,
+                name: "",
+                path: "",
+              }),
+            ]);
+            setSaved(null);
+          }}
+          style={[buttonStyle, { minHeight: 40, paddingHorizontal: 16, justifyContent: "center", backgroundColor: colors.foreground, borderColor: colors.foreground }]}
+        >
+          <Text style={[buttonText, { color: colors.surface0 }]}>+ Add API key</Text>
+        </Pressable>
+      </View>
     </>
   );
-  if (embedded) return <View style={{ gap: 16 }}>{content}</View>;
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.surface0 }} contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16 }}>
+  const column = { width: "100%" as const, maxWidth: 760, alignSelf: "center" as const, paddingHorizontal: layout.compact ? 16 : 24 };
+  return <View style={{ flex: 1, minHeight: 0, backgroundColor: colors.surface0 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={[column, { paddingVertical: 16, gap: 16 }]}>
+      <View style={[actionRow, {columnGap: 10}]}>
+        <Text accessibilityRole="header" style={{color: colors.foreground, fontSize: 15, fontWeight: "600"}}>API key files</Text>
+        <Text style={{color: colors.foregroundMuted, fontSize: 13}}>Claude Auth Switch plugin</Text>
+
+      </View>
+      {heading}
       {content}
     </ScrollView>
-  );
+  </View>;
 }
