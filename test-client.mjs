@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import contribute from "./client/controls.ts";
-import { state, keyFiles } from "./shared/rpc.ts";
-test("the composer opens one chooser action instead of a shared menu", async () => {
+import { choose, state, keyFiles } from "./shared/rpc.ts";
+test("only the composer picker attaches to an existing Claude session and switch in both directions", async () => {
   const pills = new Map(),
     headers = new Map(),
     modes = {};
-  const opened = [];
+  const changes = [];
   const agent = {
     id: "existing",
     provider: "claude",
@@ -15,7 +15,8 @@ test("the composer opens one chooser action instead of a shared menu", async () 
   };
   let listener;
   const ctx = {
-    openScreen: (input) => opened.push(input),
+    addSurface() {},
+    addSidebarItem() {},
     paseo: {
       agents: {
         list: async () => ({
@@ -38,7 +39,11 @@ test("the composer opens one chooser action instead of a shared menu", async () 
           { id: "work", name: "Work" },
         ];
       if (contract === state) return { ...modes };
-
+      if (contract === choose) {
+        modes[input.agentId] = input.mode;
+        changes.push(input.mode);
+        return { ok: true };
+      }
       return { ok: true };
     },
     addComposerPill: (input) => {
@@ -61,15 +66,32 @@ test("the composer opens one chooser action instead of a shared menu", async () 
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(pills.size, 1);
     assert.equal(headers.size, 0);
-    const action = pills.get("existing").behavior;
-    assert.equal(action.kind, "action");
-    action.onPress();
-    assert.deepEqual(opened, [{ screenId: "authentication", params: { agentId: "existing" } }]);
+    await pills
+      .get("existing")
+      .behavior.items.find((x) => x.id === "api")
+      .behavior.onPress();
+    assert.equal(pills.get("existing").label, "Claude: API key · Personal");
+    await pills
+      .get("existing")
+      .behavior.items.find((x) => x.id === "key-work")
+      .behavior.onPress();
+    assert.equal(pills.get("existing").label, "Claude: API key · Work");
+    await pills
+      .get("existing")
+      .behavior.items.find((x) => x.id === "regular")
+      .behavior.onPress();
+    assert.equal(pills.get("existing").label, "Claude: regular login");
+    assert.deepEqual(changes, ["api", "api:work", "regular"]);
     listener.update({
       type: "agent_update",
       payload: { kind: "update", agent: { ...agent, status: "running" } },
     });
-    assert.equal(pills.get("existing").disabled, true);
+    assert.ok(
+      pills
+        .get("existing")
+        .behavior.items
+        .every((x) => x.disabled),
+    );
   } finally {
     stop();
   }

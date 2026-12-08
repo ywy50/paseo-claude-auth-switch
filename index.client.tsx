@@ -6,7 +6,6 @@ import type {
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import contributeControls from "./client/controls";
-import { AuthenticationScreen } from "./client/authentication-screen";
 import { SettingsScreen } from "./client/settings-screen";
 import { SpendingScreen } from "./client/spending-screen";
 
@@ -41,15 +40,9 @@ export default function contribute(client: PluginClientContext) {
     title: "Claude API",
     Component: Sidebar,
   });
-  const stopAuthentication = client.addScreen({
-    id: "authentication",
-    title: "Claude authentication",
-    Component: AuthenticationScreen,
-  });
   const stopControls = contributeControls(client);
   return () => {
     stopControls();
-    stopAuthentication();
     stopSidebar();
     stopScreen();
     stopSettings();
