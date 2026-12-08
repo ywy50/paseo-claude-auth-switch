@@ -1,6 +1,7 @@
 import type {
   PluginClientContext,
   PluginButtonRegistration,
+  PluginButtonIcon,
 } from "@getpaseo/plugin/client";
 import {
   state,
@@ -17,7 +18,7 @@ type Agent = {
   workspaceId?: string | null;
   status: string;
 };
-export default function contribute(client: PluginClientContext) {
+export default function contribute(client: PluginClientContext, regularIcons?: { checked: PluginButtonIcon; unchecked: PluginButtonIcon }) {
   const agents = new Map<string, Agent>();
   const pills = new Map<string, PluginButtonRegistration>();
   let modes: Record<string, AuthMode> = {};
@@ -73,7 +74,9 @@ export default function contribute(client: PluginClientContext) {
             id,
             title: name,
             icon:
-              mode === selected
+              id === "regular" && regularIcons
+                ? (mode === selected ? regularIcons.checked : regularIcons.unchecked)
+                : mode === selected
                 ? ("CircleCheck" as const)
                 : ("Circle" as const),
             disabled: disabled || (mode === selected && !errors.has(agent.id)),

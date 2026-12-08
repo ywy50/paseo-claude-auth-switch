@@ -16,3 +16,7 @@ export function SidebarRow({
     </button>
   );
 }
+
+export function Icon({ name }: { name: string }) {
+  return <span aria-hidden="true">{name === "CircleCheck" ? "●" : "○"}</span>;
+}

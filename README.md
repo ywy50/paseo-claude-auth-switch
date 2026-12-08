@@ -88,7 +88,7 @@ paseo plugin add git:ywy50/paseo-claude-auth-switch
 To install a particular release, select its tag:
 
 ```bash
-paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.5
+paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.7
 ```
 
 [GitHub releases](https://github.com/ywy50/paseo-claude-auth-switch/releases) include the version's changelog notes, a source archive, its SHA-256 checksum, and a provenance attestation. The plugin is platform-independent; there are no separate operating-system builds. See [CHANGELOG.md](CHANGELOG.md) for changes and [docs/releasing.md](docs/releasing.md) for the release procedure.

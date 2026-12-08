@@ -1,6 +1,9 @@
 # Changelog
 
 ## [Unreleased]
+## [1.3.7] - 2026-12-08
+
+- Preserve the composer dropdown and suppress its unanchored top-left duplicate on affected desktop clients.
 ## [1.3.5] - 2026-12-08
 
 - Show session spending in Paseo’s built-in usage popover and keep authentication switching in the composer.
@@ -58,7 +61,7 @@
 - Installation instructions, a registry overview, MIT license, and automated checks.
 - Tag-driven GitHub releases with changelog notes, a source archive, checksum, and provenance attestation.
 
-[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.5...HEAD
+[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.7...HEAD
 [1.1.0]: https://github.com/ywy50/paseo-claude-auth-switch/releases/tag/v1.1.0
 
 [1.1.1]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.0...v1.1.1

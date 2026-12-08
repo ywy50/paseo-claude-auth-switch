@@ -1,3 +1,4 @@
+import { suppressUnanchoredCopy } from "../../client/web";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import contribute from "../../client/controls";
@@ -74,6 +75,7 @@ const stop = contribute({
   addHeaderButton: () => ({ update() {}, remove() {} }),
 } as any);
 window.addEventListener("pagehide", stop);
+Object.assign(window, { suppressUnanchoredCopy });
 function App() {
   const [open, setOpen] = useState(false);
   const [, setRevision] = useState(0);

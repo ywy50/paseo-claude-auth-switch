@@ -6,6 +6,7 @@ import type {
 } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import contributeControls from "./client/controls";
+import { RegularLoginIcon, SelectedRegularLoginIcon } from "./client/menu-icon";
 import { SettingsScreen } from "./client/settings-screen";
 import { SpendingScreen } from "./client/spending-screen";
 
@@ -40,7 +41,7 @@ export default function contribute(client: PluginClientContext) {
     title: "Claude API",
     Component: Sidebar,
   });
-  const stopControls = contributeControls(client);
+  const stopControls = contributeControls(client, { checked: SelectedRegularLoginIcon, unchecked: RegularLoginIcon });
   return () => {
     stopControls();
     stopSidebar();
