@@ -46,10 +46,16 @@ Extract the archive and install its directory with `paseo plugin add`. Paseo sup
 
 ## Submit the registry update
 
-After verifying the release archive, open [Paseo’s current plugin submission form](https://github.com/getpaseo/plugins/issues/new?template=submit-plugin.yml). The registry reviews and pins a specific commit, so publishing a release also requires a separate submission to update the listing.
+After verifying the release archive, open [Paseo’s live issue chooser](https://github.com/getpaseo/plugins/issues/new/choose). Select the form Paseo currently offers for plugin submissions or registry updates. If the chooser directs submissions elsewhere, follow that route. The chooser lists the available forms even when their titles or filenames change.
 
-Use the fields and categories shown in the live form. For this plugin, give the tagged tree URL as the source, title the issue **Update Claude Auth Switch to vX.Y.Z** using the published version, and include the full tagged commit and a short summary of the changes. Check that the issue was created with the **submission** label.
+Follow the selected form’s current instructions, fields, categories, and labels. For a version update, identify the existing listing and provide the published tag, its full commit SHA, and a short change summary in the appropriate fields.
 
-For CLI submissions, read [the upstream template YAML](https://github.com/getpaseo/plugins/blob/HEAD/.github/ISSUE_TEMPLATE/submit-plugin.yml) first so the issue body and labels follow Paseo’s current requirements.
+For CLI submissions, list the upstream templates at release time. This reads the registry repository’s current default branch and prints links to the files it contains.
+
+```bash
+gh api repos/getpaseo/plugins/contents/.github/ISSUE_TEMPLATE --jq '.[] | select(.type == "file" and .name != "config.yml") | .html_url'
+```
+
+Open the applicable template from that output and use its current headings and labels. If the directory has moved or no submission template is listed, return to the live chooser for the current submission route.
 
 If a workflow fails transiently before publishing, rerun it. Fix source failures on main and choose a new patch version. Do not move a tag already used by a published release or a registry review.
