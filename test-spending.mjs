@@ -7,7 +7,6 @@ import { SpendingLedger } from "./server/spending.ts";
 import { SpendMonitor } from "./server/monitor.ts";
 import { cycleWindow } from "./shared/cycles.ts";
 import { preferences } from "./shared/settings.ts";
-import { registerSpendingSource } from "./server/usage-source.ts";
 const config = () =>
   preferences.schema.parse({
     keyFiles: [
@@ -177,46 +176,6 @@ test("legacy settings migrate with budgets disabled and cycle fields validate", 
       false,
     );
 });
-test("native usage reports associate only the selected API key and label budgets as estimates", () =>
-  fixture(async (ledger) => {
-    let source;
-    registerSpendingSource(
-      {
-        registerUsageSource: (s) => {
-          source = s;
-        },
-      },
-      ledger,
-      async () => config(),
-    );
-    await ledger.bind("a", "personal", true);
-    await ledger.observe("a", "one", 3);
-    const accounts = await source.discover({ kind: "global" });
-    assert.equal(accounts.length, 0);
-    assert.deepEqual(
-      await source.discover({
-        kind: "session",
-        provider: "codex",
-        env: { PASEO_CLAUDE_AUTH_KEY_ID: "personal" },
-      }),
-      [],
-    );
-    assert.deepEqual(
-      await source.discover({ kind: "session", provider: "claude", env: {} }),
-      [],
-    );
-    const selected = await source.discover({
-      kind: "session",
-      provider: "claude",
-      env: { PASEO_CLAUDE_AUTH_KEY_ID: "personal", PASEO_CLAUDE_AUTH_AGENT_ID: "a" },
-    });
-    assert.equal(selected.length, 1);
-    const report = await source.fetch(selected[0].input);
-    assert.equal(report.planLabel, "Local spending estimate");
-    assert.equal(report.balances[0].remaining, 197);
-    assert.ok(JSON.stringify(report).includes("upper-bound"));
-    assert.equal(report.details.find((detail) => detail.id === "session-spending").value, "$3.00");
-  }));
 test("the stream observer records terminal costs once, preserves epoch attribution, and unsubscribes", () =>
   fixture(async (ledger, clock) => {
     let listener,

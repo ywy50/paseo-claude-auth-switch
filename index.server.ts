@@ -4,7 +4,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { SpendingLedger } from "./server/spending";
 import { SpendMonitor } from "./server/monitor";
-import { registerSpendingSource } from "./server/usage-source";
 import { spending, newCycle } from "./shared/spending";
 import { preferences } from "./shared/settings";
 import {
@@ -97,8 +96,6 @@ export default function contribute(server: PluginServerContext) {
         env: {
           ...request.env,
           ANTHROPIC_API_KEY: secret,
-          PASEO_CLAUDE_AUTH_AGENT_ID: selectedKeyId(selected) ? request.agentId : "",
-          PASEO_CLAUDE_AUTH_KEY_ID: selectedKeyId(selected) ?? "",
           ...(selected !== "regular"
             ? { CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_AUTH_TOKEN: "" }
             : {}),
@@ -135,7 +132,6 @@ export default function contribute(server: PluginServerContext) {
     await ledger.reset(keyId);
     return { ok: true as const };
   });
-  registerSpendingSource(server, ledger, configuredKeys);
   server.handle(report, async ({ registered, error }) => {
     console.log("Client picker registrations:", registered, error || "OK");
     return { ok: true as const };

@@ -36,7 +36,6 @@ test("sessions choose independent key files, resume legacy state, and preserve s
     const launches = [];
     const hooks = new Map();
     const server = {
-      registerUsageSource() {},
       registerSettings: () => ({
         read: async () => ({
           status: "ready",
