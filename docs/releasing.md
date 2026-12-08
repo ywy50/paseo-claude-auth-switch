@@ -44,6 +44,12 @@ sha256sum -c paseo-claude-auth-switch-v1.1.0.tar.gz.sha256
 
 Extract the archive and install its directory with `paseo plugin add`. Paseo supplies the runtime SDK libraries. `npm ci` is needed when developing or running tests, not for this plugin's Git or archive installation.
 
-GitHub releases and Paseo registry versions are separate. The registry pins the exact reviewed Git commit; a new tag does not automatically update the registry. Submit a registry update referring to the new tag after releasing it.
+## Submit the registry update
+
+After verifying the release archive, open [Paseo’s current plugin submission form](https://github.com/getpaseo/plugins/issues/new?template=submit-plugin.yml). The registry reviews and pins a specific commit, so publishing a release also requires a separate submission to update the listing.
+
+Use the fields and categories shown in the live form. For this plugin, give the tagged tree URL as the source, title the issue **Update Claude Auth Switch to vX.Y.Z** using the published version, and include the full tagged commit and a short summary of the changes. Check that the issue was created with the **submission** label.
+
+For CLI submissions, read [the upstream template YAML](https://github.com/getpaseo/plugins/blob/HEAD/.github/ISSUE_TEMPLATE/submit-plugin.yml) first so the issue body and labels follow Paseo’s current requirements.
 
 If a workflow fails transiently before publishing, rerun it. Fix source failures on main and choose a new patch version. Do not move a tag already used by a published release or a registry review.
