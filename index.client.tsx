@@ -16,6 +16,16 @@ export function Sidebar({ currentScreen, openScreen }: PluginSidebarItemProps) {
     />
   );
 }
+function SettingsSidebar({ currentScreen, openScreen }: PluginSidebarItemProps) {
+  return (
+    <SidebarRow
+      icon="KeyRound"
+      active={currentScreen?.screenId === "key-settings"}
+      onPress={() => openScreen({ screenId: "key-settings" })}
+    />
+  );
+}
+
 export default function contribute(client: PluginClientContext) {
   const stopSettings = client.addSettingsScreen({
     id: "credentials",
@@ -29,18 +39,30 @@ export default function contribute(client: PluginClientContext) {
     Component: (props) => (
       <SpendingScreen
         {...props}
-        onSettings={() => client.openSettings("credentials")}
+        onSettings={() => client.openScreen({ screenId: "key-settings" })}
       />
     ),
   });
   const stopSidebar = client.addSidebarHeaderItem({
     id: "claude-api",
-    title: "Claude API",
+    title: "Claude API spending",
     Component: Sidebar,
+  });
+  const stopKeyScreen = client.addScreen({
+    id: "key-settings",
+    title: "Claude API settings",
+    Component: SettingsScreen,
+  });
+  const stopKeySidebar = client.addSidebarHeaderItem({
+    id: "claude-api-settings",
+    title: "Claude API settings",
+    Component: SettingsSidebar,
   });
   const stopControls = contributeControls(client);
   return () => {
     stopControls();
+    stopKeySidebar();
+    stopKeyScreen();
     stopSidebar();
     stopScreen();
     stopSettings();

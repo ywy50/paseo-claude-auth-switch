@@ -14,6 +14,7 @@ export function SpendingScreen({
   const read = useRpc(spending),
     reset = useRpc(newCycle),
     queryClient = useQueryClient();
+  const [details, setDetails] = useState<Record<string, boolean>>({});
   const [confirm, setConfirm] = useState<string | null>(null);
   const query = useQuery({
     queryKey: ["claude-spending"],
@@ -37,7 +38,7 @@ export function SpendingScreen({
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.surface0 }}
-      contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 18 }}
+      contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16, width: "100%", maxWidth: 960, alignSelf: "center" }}
     >
       <View
         style={{
@@ -60,9 +61,7 @@ export function SpendingScreen({
         </Pressable>
       </View>
       <Text style={{ color: colors.foregroundMuted }}>
-        Recorded API costs from this Paseo daemon. Remaining is an upper-bound
-        estimate against your configured allowance, not Anthropic’s balance.
-        Other apps and machines are not included.
+        Local API spend by key. Set each key’s monthly amount, rollover day, and time zone in Key files and budgets.
       </Text>
       {params.agentId ? (
         <Text style={{ color: colors.foreground, fontSize: 18 }}>
@@ -105,8 +104,9 @@ export function SpendingScreen({
           </Text>
           <View
             style={{
-              flexDirection: layout.compact ? "column" : "row",
-              gap: 20,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 12,
               justifyContent: "space-between",
             }}
           >
@@ -126,7 +126,7 @@ export function SpendingScreen({
               },
               { label: "All recorded spend", value: usd(key.lifetimeUsd) },
             ].map((row) => (
-              <View key={row.label} style={{ gap: 5 }}>
+              <View key={row.label} style={{ gap: 4, width: layout.compact ? "46%" : "22%" }}>
                 <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
                   {row.label}
                 </Text>
@@ -137,9 +137,13 @@ export function SpendingScreen({
             ))}
           </View>
           <Text style={{ color: colors.foregroundMuted }}>
-            Cycle started {new Date(key.cycleStartsAt).toLocaleString()}. Next
-            scheduled rollover {new Date(key.resetsAt).toLocaleString()}.
+            Next rollover {new Date(key.resetsAt).toLocaleString()}
           </Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!details[key.id] }} onPress={() => setDetails((current) => ({ ...current, [key.id]: !current[key.id] }))}>
+            <Text style={{ color: colors.accent }}>{details[key.id] ? "Hide tracking details" : "Show tracking details"}{key.missingSamples > 0 ? ` · ${key.missingSamples} unmeasured` : ""}</Text>
+          </Pressable>
+          {details[key.id] ? <View style={{ gap: 8 }}>
+          <Text style={{ color: colors.foregroundMuted }}>Cycle started {new Date(key.cycleStartsAt).toLocaleString()}</Text>
           {key.firstTrackedAt ? (
             <Text style={{ color: colors.foregroundMuted }}>
               First recorded result:{" "}
@@ -158,6 +162,7 @@ export function SpendingScreen({
               counter establishes a baseline; following changes are counted.
             </Text>
           ) : null}
+          </View> : null}
           {confirm === key.id ? (
             <View style={{ gap: 10 }}>
               <Text style={{ color: colors.foreground }}>
@@ -201,10 +206,7 @@ export function SpendingScreen({
         </View>
       ))}
       <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
-        Costs are counted from Claude’s cumulative USD counter, never from
-        rounded token estimates. Missing results and billing outside this daemon
-        can make the remaining estimate higher than the actual balance. No
-        allowance is granted or enforced by this plugin.
+        Claude’s reported costs cover tracked turns on this host. Remaining allowance is an upper estimate. Other apps, hosts, and unmeasured turns are excluded. The allowance does not change your Anthropic balance or enforce a spending cap.
       </Text>
     </ScrollView>
   );
