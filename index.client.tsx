@@ -1,5 +1,4 @@
-import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import React from "react";
 import type {
   PluginClientContext,
   PluginScreenProps,
@@ -21,32 +20,7 @@ export function Sidebar({ currentScreen, openScreen }: PluginSidebarItemProps) {
 }
 
 export function ClaudeApiScreen(props: PluginScreenProps) {
-  const [tab, setTab] = useState<"spending" | "settings">("spending");
-  const { colors } = props.theme;
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderColor: colors.border }}>
-        {(["spending", "settings"] as const).map((option) => (
-          <Pressable
-            key={option}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === option }}
-            onPress={() => setTab(option)}
-            style={{ padding: 12, borderBottomWidth: 2, borderColor: tab === option ? colors.accent : colors.surface0 }}
-          >
-            <Text style={{ color: tab === option ? colors.foreground : colors.foregroundMuted }}>
-              {option === "spending" ? "Spending" : "Key files and budgets"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {tab === "settings" ? (
-        <SettingsScreen {...props} />
-      ) : (
-        <SpendingScreen {...props} />
-      )}
-    </View>
-  );
+  return <SpendingScreen {...props}><SettingsScreen {...props} embedded /></SpendingScreen>;
 }
 
 export default function contribute(client: PluginClientContext) {

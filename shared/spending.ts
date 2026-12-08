@@ -4,6 +4,7 @@ import { z } from "zod";
 export const spendingRow = z.object({
   id: z.string(),
   name: z.string(),
+  path: z.string(),
   lifetimeUsd: z.number(),
   cycleUsd: z.number(),
   allowanceUsd: z.number().nullable(),

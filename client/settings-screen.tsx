@@ -11,7 +11,7 @@ const draft = (key: KeyFile): Draft => ({
   day: String(key.budget.billingDay),
   zone: key.budget.timeZone,
 });
-export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
+export function SettingsScreen({ theme, layout, embedded }: PluginSurfaceProps & { embedded?: boolean }) {
   const colors = theme.colors;
   const inputStyle = {
     color: colors.foreground,
@@ -57,13 +57,10 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
     );
     setSaved(false);
   }
-  return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.surface0 }}
-      contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16 }}
-    >
+  const content = (
+    <>
       <Text style={{ color: colors.foreground, fontSize: 20 }}>
-        API key files
+        Key files and budgets
       </Text>
       <Text style={{ color: colors.foregroundMuted }}>
         Name each key file, then choose it directly from a Claude session. Paths
@@ -81,7 +78,8 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             borderRadius: 6,
           }}
         >
-          <Text style={{ color: colors.foreground }}>Key file {index + 1}</Text>
+          <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }}>{key.name.trim() || "New key file"}</Text>
+          <Text style={{ color: colors.foregroundMuted }}>Key name</Text>
           <TextInput
             accessibilityLabel={`Key file ${index + 1} name`}
             placeholder="Personal or Work"
@@ -90,6 +88,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             onChangeText={(name) => update(key.id, { name })}
             style={inputStyle}
           />
+          <Text style={{ color: colors.foregroundMuted }}>Key file path</Text>
           <TextInput
             accessibilityLabel={`Key file ${index + 1} path`}
             value={key.path}
@@ -120,7 +119,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
             </View>
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={{ color: colors.foregroundMuted }}>
-                Monthly rollover day (1–31)
+                Billing cycle day (1–31)
               </Text>
               <TextInput
                 accessibilityLabel={`Key file ${index + 1} billing day`}
@@ -131,7 +130,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               />
             </View>
             <View style={{ flex: 1, gap: 6 }}>
-              <Text style={{ color: colors.foregroundMuted }}>Time zone</Text>
+              <Text style={{ color: colors.foregroundMuted }}>Billing time zone</Text>
               <TextInput
                 accessibilityLabel={`Key file ${index + 1} time zone`}
                 value={key.zone}
@@ -216,6 +215,12 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           their credentials until reopened.
         </Text>
       ) : null}
+    </>
+  );
+  if (embedded) return <View style={{ gap: 16 }}>{content}</View>;
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.surface0 }} contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16 }}>
+      {content}
     </ScrollView>
   );
 }

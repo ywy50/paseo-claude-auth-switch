@@ -8,7 +8,8 @@ export function SpendingScreen({
   theme,
   layout,
   params,
-}: PluginScreenProps) {
+  children,
+}: PluginScreenProps & { children?: React.ReactNode }) {
   const colors = theme.colors;
   const read = useRpc(spending),
     reset = useRpc(newCycle),
@@ -51,7 +52,7 @@ export function SpendingScreen({
         </Text>
       </View>
       <Text style={{ color: colors.foregroundMuted }}>
-        Local API spend by key. Set each key’s monthly amount, rollover day, and time zone in Key files and budgets.
+        Local API spend by key. Set each key’s monthly amount, rollover day, and time zone in Key files and budgets below.
       </Text>
       {params.agentId ? (
         <Text style={{ color: colors.foreground, fontSize: 18 }}>
@@ -91,6 +92,9 @@ export function SpendingScreen({
             }}
           >
             {key.name}
+          </Text>
+          <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
+            Key file: {key.path}
           </Text>
           <View
             style={{
@@ -198,6 +202,9 @@ export function SpendingScreen({
       <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
         Claude’s reported costs cover tracked turns on this host. Remaining allowance is an upper estimate. Other apps, hosts, and unmeasured turns are excluded. The allowance does not change your Anthropic balance or enforce a spending cap.
       </Text>
+      <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 20 }}>
+        {children}
+      </View>
     </ScrollView>
   );
 }

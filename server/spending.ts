@@ -184,6 +184,7 @@ export class SpendingLedger {
         return {
           id: key.id,
           name: key.name,
+          path: key.path,
           lifetimeUsd: sum(samples),
           cycleUsd,
           allowanceUsd: allowance,
