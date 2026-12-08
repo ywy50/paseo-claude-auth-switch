@@ -1,12 +1,13 @@
 {
   "name": "paseo-claude-auth-switch",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "devDependencies": {
     "@getpaseo/client": "0.15.1",
     "@getpaseo/plugin": "0.15.1",
     "@playwright/test": "^1.65.1",
+    "@tanstack/react-query": "^5.108.7",
     "@types/node": "^22",
     "@types/react": "^19.3.0",
     "esbuild": "^0.28.2",
@@ -22,7 +23,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test.mjs test-client.mjs test-release.mjs",
+    "test": "node --import tsx --test test.mjs test-client.mjs test-release.mjs test-spending.mjs",
     "screenshots": "node tools/screenshots.mjs"
   },
   "repository": {
@@ -36,6 +37,7 @@
     "index.server.ts",
     "client/",
     "shared/",
+    "server/",
     "README.md",
     "LICENSE",
     "assets/"

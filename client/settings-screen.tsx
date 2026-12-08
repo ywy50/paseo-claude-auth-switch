@@ -1,55 +1,74 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { useSettings } from "@getpaseo/plugin/client";
+import { useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { preferences, defaultKeyFiles, type KeyFile } from "../shared/settings";
 
-const inputStyle = {
-  color: "#ddd",
-  borderColor: "#777",
-  borderWidth: 1,
-  padding: 12,
-  borderRadius: 6,
-};
-const buttonStyle = {
-  padding: 12,
-  alignSelf: "flex-start" as const,
-  borderWidth: 1,
-  borderColor: "#87d0a1",
-  borderRadius: 6,
-};
-export function SettingsScreen() {
+type Draft = KeyFile & { amount: string; day: string; zone: string };
+const draft = (key: KeyFile): Draft => ({
+  ...key,
+  amount:
+    key.budget.allowanceUsd === null ? "" : String(key.budget.allowanceUsd),
+  day: String(key.budget.billingDay),
+  zone: key.budget.timeZone,
+});
+export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
+  const colors = theme.colors;
+  const inputStyle = {
+    color: colors.foreground,
+    borderColor: colors.border,
+    borderWidth: 1,
+    padding: 12,
+    borderRadius: 6,
+  };
+  const buttonStyle = {
+    padding: 12,
+    alignSelf: "flex-start" as const,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    borderRadius: 6,
+  };
   const settings = useSettings(preferences);
-  const [keys, setKeys] = useState<KeyFile[]>(() =>
-    defaultKeyFiles.map((key) => ({ ...key })),
-  );
+  const [keys, setKeys] = useState<Draft[]>(() => defaultKeyFiles.map(draft));
   const [saved, setSaved] = useState(false);
   const current =
     settings.status === "ready" ? settings.values.keyFiles : undefined;
   useEffect(() => {
-    if (current) {
-      setKeys(current.map((key) => ({ ...key })));
-    }
+    if (current) setKeys(current.map(draft));
   }, [current]);
   if (settings.status !== "ready")
     return (
-      <Text>
+      <Text style={{ color: colors.foreground }}>
         {settings.status === "loading" ? "Loading settings…" : settings.error}
       </Text>
     );
-  const validation = preferences.schema.safeParse({ keyFiles: keys });
-  function update(id: string, values: Partial<KeyFile>) {
+  const validation = preferences.schema.safeParse({
+    keyFiles: keys.map((key) => ({
+      ...key,
+      budget: {
+        allowanceUsd: key.amount.trim() ? Number(key.amount) : null,
+        billingDay: Number(key.day),
+        timeZone: key.zone,
+      },
+    })),
+  });
+  function update(id: string, values: Partial<Draft>) {
     setKeys((previous) =>
       previous.map((key) => (key.id === id ? { ...key, ...values } : key)),
     );
     setSaved(false);
   }
   return (
-    <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
-      <Text style={{ color: "#ddd", fontSize: 20 }}>API key files</Text>
-      <Text style={{ color: "#aaa" }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.surface0 }}
+      contentContainerStyle={{ padding: layout.compact ? 16 : 24, gap: 16 }}
+    >
+      <Text style={{ color: colors.foreground, fontSize: 20 }}>
+        API key files
+      </Text>
+      <Text style={{ color: colors.foregroundMuted }}>
         Name each key file, then choose it directly from a Claude session. Paths
-        refer to the machine running the Paseo daemon; ~/ uses that machine’s
-        home directory. Files contain only the API key.
+        refer to the Paseo daemon machine; ~/ uses that machine’s home
+        directory.
       </Text>
       {keys.map((key, index) => (
         <View
@@ -58,15 +77,15 @@ export function SettingsScreen() {
             gap: 10,
             padding: 16,
             borderWidth: 1,
-            borderColor: "#444",
+            borderColor: colors.border,
             borderRadius: 6,
           }}
         >
-          <Text style={{ color: "#ddd" }}>Key file {index + 1}</Text>
+          <Text style={{ color: colors.foreground }}>Key file {index + 1}</Text>
           <TextInput
             accessibilityLabel={`Key file ${index + 1} name`}
-            placeholder="Name, such as Personal or Work"
-            placeholderTextColor="#aaa"
+            placeholder="Personal or Work"
+            placeholderTextColor={colors.foregroundMuted}
             value={key.name}
             onChangeText={(name) => update(key.id, { name })}
             style={inputStyle}
@@ -79,6 +98,56 @@ export function SettingsScreen() {
             autoCorrect={false}
             style={inputStyle}
           />
+          <View
+            style={{
+              flexDirection: layout.compact ? "column" : "row",
+              gap: 12,
+            }}
+          >
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={{ color: colors.foregroundMuted }}>
+                Monthly allowance (USD, optional)
+              </Text>
+              <TextInput
+                accessibilityLabel={`Key file ${index + 1} allowance USD`}
+                placeholder="No allowance set"
+                placeholderTextColor={colors.foregroundMuted}
+                value={key.amount}
+                onChangeText={(amount) => update(key.id, { amount })}
+                keyboardType="decimal-pad"
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={{ color: colors.foregroundMuted }}>
+                Monthly rollover day (1–31)
+              </Text>
+              <TextInput
+                accessibilityLabel={`Key file ${index + 1} billing day`}
+                value={key.day}
+                onChangeText={(day) => update(key.id, { day })}
+                keyboardType="number-pad"
+                style={inputStyle}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={{ color: colors.foregroundMuted }}>Time zone</Text>
+              <TextInput
+                accessibilityLabel={`Key file ${index + 1} time zone`}
+                value={key.zone}
+                onChangeText={(zone) => update(key.id, { zone })}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={inputStyle}
+              />
+            </View>
+          </View>
+          <Text style={{ color: colors.foregroundMuted, fontSize: 13 }}>
+            The allowance is your planning budget, not a provider balance. Short
+            months use their last day. No credit carries forward. Shared
+            organization credits should be allocated between keys rather than
+            entered in full for each.
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Remove key file ${index + 1}`}
@@ -90,7 +159,7 @@ export function SettingsScreen() {
               setSaved(false);
             }}
           >
-            <Text style={{ color: "#ffc96b" }}>Remove</Text>
+            <Text style={{ color: colors.statusWarning }}>Remove</Text>
           </Pressable>
         </View>
       ))}
@@ -100,30 +169,33 @@ export function SettingsScreen() {
         onPress={() => {
           setKeys((previous) => [
             ...previous,
-            {
+            draft({
+              ...defaultKeyFiles[0],
               id: `key-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
               name: "",
               path: "",
-            },
+            }),
           ]);
           setSaved(false);
         }}
         style={buttonStyle}
       >
-        <Text style={{ color: "#ddd" }}>Add key file</Text>
+        <Text style={{ color: colors.foreground }}>Add key file</Text>
       </Pressable>
       {!validation.success ? (
-        <Text style={{ color: "#ffc96b" }}>
+        <Text style={{ color: colors.statusWarning }}>
           {validation.error.issues[0].message}
         </Text>
       ) : null}
       {settings.saveError ? (
-        <Text style={{ color: "#ffc96b" }}>{settings.saveError}</Text>
+        <Text style={{ color: colors.statusWarning }}>
+          {settings.saveError}
+        </Text>
       ) : null}
-      <Text style={{ color: "#aaa" }}>
-        Removing a key file does not switch sessions to another key. A session
-        using a removed entry must select another key or regular login before it
-        can reopen.
+      <Text style={{ color: colors.foregroundMuted }}>
+        Removing an entry never substitutes another key or deletes its spending
+        history. Choose an available key or regular login before reopening an
+        affected session.
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -134,12 +206,12 @@ export function SettingsScreen() {
         }}
         style={buttonStyle}
       >
-        <Text style={{ color: "#ddd" }}>
+        <Text style={{ color: colors.foreground }}>
           {settings.saving ? "Saving…" : "Save key files"}
         </Text>
       </Pressable>
       {saved ? (
-        <Text style={{ color: "#87d0a1" }}>
+        <Text style={{ color: colors.statusSuccess }}>
           Saved. Key choices will refresh in each session. Running sessions keep
           their credentials until reopened.
         </Text>

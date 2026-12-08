@@ -2,6 +2,10 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { SpendingLedger } from "./server/spending";
+import { SpendMonitor } from "./server/monitor";
+import { registerSpendingSource } from "./server/usage-source";
+import { spending, newCycle } from "./shared/spending";
 import { preferences } from "./shared/settings";
 import {
   state,
@@ -20,6 +24,9 @@ export default function contribute(server: PluginServerContext) {
     "claude-auth",
   );
   const file = join(dir, "modes.json");
+  const ledger = new SpendingLedger(dir);
+  const monitor = new SpendMonitor(ledger);
+  const freshAgents = new Set<string>();
   let modes: Record<string, AuthMode> = {};
   const ready = readFile(file, "utf8")
     .then((raw) => {
@@ -68,22 +75,66 @@ export default function contribute(server: PluginServerContext) {
       throw new Error("API key file must contain one nonempty line.");
     return value;
   }
-  server.before("agent.session_open", async ({ request }) => {
-    if (request.provider !== "claude") return;
-    await ready;
-    const selected = modes[request.agentId];
-    if (!selected) return;
-    return {
-      ...request,
-      env: {
-        ...request.env,
-        ANTHROPIC_API_KEY: selected !== "regular" ? await key(selected) : "",
-        ...(selected !== "regular"
-          ? { CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_AUTH_TOKEN: "" }
-          : {}),
-      },
-    };
+  const removeOpen = server.addHook(
+    "agent.open.before",
+    async ({ request }, context) => {
+      if (request.provider !== "claude") return;
+      await ready;
+      const selected = modes[request.agentId];
+      if (!selected) return;
+      const secret = selected !== "regular" ? await key(selected) : "";
+      if (request.purpose === "interactive") {
+        await ledger.bind(
+          request.agentId,
+          selectedKeyId(selected),
+          request.reason === "create" || freshAgents.has(request.agentId),
+        );
+        freshAgents.delete(request.agentId);
+        void monitor.watch(context.paseo, request.agentId).catch(() => {});
+      }
+      return {
+        ...request,
+        env: {
+          ...request.env,
+          ANTHROPIC_API_KEY: secret,
+          PASEO_CLAUDE_AUTH_KEY_ID: selectedKeyId(selected) ?? "",
+          ...(selected !== "regular"
+            ? { CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_AUTH_TOKEN: "" }
+            : {}),
+        },
+      };
+    },
+  );
+  const removeTurn = server.addHook(
+    "agent.turn.before",
+    async ({ agent, turnId }, context) => {
+      if (agent.provider !== "claude") return;
+      await ready;
+      const selection = modes[agent.id];
+      if (!selection || selection === "regular") return;
+      if (!(await ledger.binding(agent.id)))
+        await ledger.bind(agent.id, selectedKeyId(selection));
+      await monitor.noteTurn(agent.id, turnId);
+      await monitor.watch(context.paseo, agent.id);
+    },
+  );
+  const removeEnd = server.addHook(
+    "agent.turn.after",
+    async ({ agent, turnId }) => {
+      if (agent.provider === "claude") await monitor.missing(agent.id, turnId);
+    },
+  );
+  const removeClose = server.addHook("agent.close.after", async ({ agent }) => {
+    await monitor.close(agent.id);
   });
+  server.handle(spending, async () => ledger.summary(await configuredKeys()));
+  server.handle(newCycle, async ({ keyId }) => {
+    if (!(await configuredKeys()).some((key) => key.id === keyId))
+      throw new Error("Choose an available key file.");
+    await ledger.reset(keyId);
+    return { ok: true as const };
+  });
+  registerSpendingSource(server, ledger, configuredKeys);
   server.handle(report, async ({ registered, error }) => {
     console.log("Client picker registrations:", registered, error || "OK");
     return { ok: true as const };
@@ -102,6 +153,7 @@ export default function contribute(server: PluginServerContext) {
     locks.add(agentId);
     const previous = modes[agentId];
     try {
+      const previousBinding = await ledger.binding(agentId);
       const agent = (await paseo.agents.ref(agentId).refresh())?.agent;
       if (!agent || agent.provider !== "claude")
         throw new Error("Select a Claude session.");
@@ -110,11 +162,14 @@ export default function contribute(server: PluginServerContext) {
           "Wait for the current turn to finish before switching authentication.",
         );
       if (mode !== "regular") await key(mode);
+      if ("lastUserMessageAt" in agent && !agent.lastUserMessageAt)
+        freshAgents.add(agentId);
       modes[agentId] = mode;
       try {
         await save();
         await paseo.agents.ref(agentId).reload();
       } catch {
+        await ledger.restoreBinding(agentId, previousBinding);
         if (previous) modes[agentId] = previous;
         else delete modes[agentId];
         await save();
@@ -127,5 +182,11 @@ export default function contribute(server: PluginServerContext) {
       locks.delete(agentId);
     }
   });
-  return () => {};
+  return async () => {
+    removeOpen();
+    removeTurn();
+    removeEnd();
+    removeClose();
+    await monitor.stop();
+  };
 }

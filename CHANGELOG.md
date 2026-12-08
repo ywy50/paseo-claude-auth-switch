@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+- Track local Claude API spend per session and across sessions per named key.
+- Set optional monthly USD allowances with a rollover day and time zone, see estimated remaining allowance, and start a new cycle manually.
+- Open spending and key settings from the Claude API sidebar shortcut or the session authentication menu.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added
@@ -36,9 +42,11 @@
 - Installation instructions, a registry overview, MIT license, and automated checks.
 - Tag-driven GitHub releases with changelog notes, a source archive, checksum, and provenance attestation.
 
-[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.3.0...HEAD
 [1.1.0]: https://github.com/ywy50/paseo-claude-auth-switch/releases/tag/v1.1.0
 
 [1.1.1]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.0...v1.1.1
 
 [1.2.0]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.1.1...v1.2.0
+
+[1.3.0]: https://github.com/ywy50/paseo-claude-auth-switch/compare/v1.2.0...v1.3.0

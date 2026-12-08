@@ -1,12 +1,75 @@
 import { useState } from "react";
+const demo = {
+  keys: [
+    {
+      id: "default",
+      name: "Personal",
+      lifetimeUsd: 72,
+      cycleUsd: 38.5,
+      allowanceUsd: 200,
+      remainingUsd: 161.5,
+      cycleStartsAt: "2026-12-07T16:00:00Z",
+      resetsAt: "2027-01-07T16:00:00Z",
+      firstTrackedAt: "2026-12-01T04:00:00Z",
+      missingSamples: 1,
+    },
+    {
+      id: "work",
+      name: "Work",
+      lifetimeUsd: 18,
+      cycleUsd: 9.75,
+      allowanceUsd: 50,
+      remainingUsd: 40.25,
+      cycleStartsAt: "2026-12-01T00:00:00Z",
+      resetsAt: "2027-01-01T00:00:00Z",
+      firstTrackedAt: "2026-12-01T04:00:00Z",
+      missingSamples: 0,
+    },
+  ],
+  sessions: { "demo-session": 6.2 },
+  updatedAt: "2026-12-08T04:00:00Z",
+};
+export function demoSpending() {
+  return structuredClone(demo);
+}
+export function useRpc(contract: { name: string }) {
+  return async (input: { keyId?: string }) => {
+    if (contract.name === "claude-auth.spending") return demoSpending();
+    if (contract.name === "claude-auth.new-cycle") {
+      const key = demo.keys.find((key) => key.id === input.keyId);
+      if (key) {
+        key.cycleUsd = 0;
+        key.remainingUsd = key.allowanceUsd;
+        key.missingSamples = 0;
+        key.cycleStartsAt = new Date().toISOString();
+      }
+      return { ok: true };
+    }
+    throw Error("Unknown preview RPC");
+  };
+}
 export function useSettings(definition: {
   schema: { parse: (value: unknown) => unknown };
 }) {
   const [values, setValues] = useState(
     definition.schema.parse({
       keyFiles: [
-        { id: "default", name: "Personal", path: "~/.secrets/paseo-claudeapi" },
-        { id: "work", name: "Work", path: "~/.secrets/work-claudeapi" },
+        {
+          id: "default",
+          name: "Personal",
+          path: "~/.secrets/paseo-claudeapi",
+          budget: {
+            allowanceUsd: 200,
+            billingDay: 8,
+            timeZone: "Asia/Singapore",
+          },
+        },
+        {
+          id: "work",
+          name: "Work",
+          path: "~/.secrets/work-claudeapi",
+          budget: { allowanceUsd: 50, billingDay: 1, timeZone: "UTC" },
+        },
       ],
     }),
   );

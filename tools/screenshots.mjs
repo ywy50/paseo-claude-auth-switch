@@ -15,6 +15,7 @@ await build({
   define: { "process.env.NODE_ENV": '"production"', __DEV__: "false" },
   alias: {
     "react-native": "react-native-web",
+    "@getpaseo/plugin/client/ui": resolve("tools/preview/ui.tsx"),
     "@getpaseo/plugin/client": resolve("tools/preview/settings.ts"),
     "@getpaseo/plugin": resolve("tools/preview/sdk.ts"),
   },
@@ -67,9 +68,7 @@ try {
   await page
     .getByRole("button", { name: "Claude authentication", exact: true })
     .click();
-  await page
-    .getByRole("menuitem", { name: "Use API key: Work" })
-    .click();
+  await page.getByRole("menuitem", { name: "Use API key: Work" }).click();
   await page
     .getByRole("button", { name: "Claude authentication", exact: true })
     .click();
@@ -124,6 +123,35 @@ try {
       .inputValue()) !== "Secondary"
   )
     throw new Error("Removing a row must preserve the remaining key names.");
+  await page.getByRole("button", { name: "Claude API", exact: true }).click();
+  await page.getByText("≤ $161.50", { exact: true }).waitFor();
+  await page.locator(".frame").screenshot({ path: "assets/spending.png" });
+  await page
+    .getByRole("button", { name: "Start new cycle for Personal", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Confirm new cycle", exact: true })
+    .click();
+  await page.getByText("$0.00", { exact: true }).waitFor();
+  await page.getByText("$72.00", { exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Key files and budgets", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Key file 1 allowance USD" })
+    .waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + "/?view=usage&compact=1");
+  await page.getByText("≤ $161.50", { exact: true }).waitFor();
+  if (
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    )
+  )
+    throw new Error("Compact spending screen overflows horizontally.");
+  await page
+    .locator(".frame")
+    .screenshot({ path: "dist/preview/spending-compact.png" });
   await page.goto(base + "/icon");
   await page.setViewportSize({ width: 256, height: 256 });
   await page.screenshot({ path: "assets/icon.png", omitBackground: true });

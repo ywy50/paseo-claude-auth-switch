@@ -34,15 +34,19 @@ test("sessions choose independent key files, resume legacy state, and preserve s
     let busy = false,
       fail = false;
     const launches = [];
+    const hooks = new Map();
     const server = {
+      registerUsageSource() {},
       registerSettings: () => ({
         read: async () => ({
           status: "ready",
           values: preferences.schema.parse({ keyFiles: keys }),
         }),
       }),
-      before: (_name, fn) => {
-        hook = fn;
+      addHook: (name, fn) => {
+        hooks.set(name, fn);
+        if (name === "agent.open.before") hook = fn;
+        return () => {};
       },
       handle: (rpc, fn) => handlers.set(rpc, fn),
     };
@@ -51,17 +55,23 @@ test("sessions choose independent key files, resume legacy state, and preserve s
       agentId: id,
       provider: "claude",
       env: { KEEP: "yes" },
+      purpose: "interactive",
+      reason: "refresh",
     });
     const ctx = {
       paseo: {
         agents: {
           ref: (id) => ({
+            timeline: {
+              subscribe: () =>
+                Object.assign(() => {}, { ready: Promise.resolve() }),
+            },
             refresh: async () => ({
               agent: { provider: "claude", status: busy ? "running" : "idle" },
             }),
             reload: async () => {
               if (fail) throw Error("failed");
-              launches.push(await hook({ request: request(id) }));
+              launches.push(await hook({ request: request(id) }, ctx));
             },
           }),
         },
@@ -69,7 +79,7 @@ test("sessions choose independent key files, resume legacy state, and preserve s
     };
     const select = (agentId, mode) =>
       handlers.get(choose)({ agentId, mode }, ctx);
-    const open = (id) => hook({ request: request(id) });
+    const open = (id) => hook({ request: request(id) }, ctx);
     assert.equal(
       (await open("legacy")).env.ANTHROPIC_API_KEY,
       "fake-default-key",
@@ -138,7 +148,7 @@ test("sessions choose independent key files, resume legacy state, and preserve s
         !disk.includes("work-key"),
     );
     assert.equal(
-      await hook({ request: { ...request("first"), provider: "codex" } }),
+      await hook({ request: { ...request("first"), provider: "codex" } }, ctx),
       undefined,
     );
     assert.equal(await open("unselected"), undefined);
@@ -155,7 +165,12 @@ test("version 1 settings migrate without losing the configured file", () => {
   const old = { keyFile: "  ~/custom-key  " };
   const next = preferences.schema.parse(preferences.migrate(old, 1));
   assert.deepEqual(next.keyFiles, [
-    { id: "default", name: "API key", path: "~/custom-key" },
+    {
+      id: "default",
+      name: "API key",
+      path: "~/custom-key",
+      budget: { allowanceUsd: null, billingDay: 1, timeZone: "UTC" },
+    },
   ]);
   assert.equal(preferences.schema.parse({}).keyFiles[0].path, DEFAULT_KEY_FILE);
   assert.throws(() => preferences.migrate({ keyFile: "" }, 1));

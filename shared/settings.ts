@@ -13,20 +13,47 @@ export const keyPath = z
     (value) => /^(?:~[\\/]|\/|[A-Za-z]:[\\/]|\\\\)/.test(value),
     "Use an absolute path or a path starting with ~/ on the daemon machine.",
   );
+export const budgetSchema = z.object({
+  allowanceUsd: z.number().finite().nonnegative().nullable().default(null),
+  billingDay: z.number().int().min(1).max(31).default(1),
+  timeZone: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((value) => {
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Use an IANA time zone, such as Asia/Singapore or UTC.")
+    .default("UTC"),
+});
 export const keyFileSchema = z.object({
   id: keyId,
   name: z.string().trim().min(1, "Give each key file a name."),
   path: keyPath,
+  budget: budgetSchema.default({
+    allowanceUsd: null,
+    billingDay: 1,
+    timeZone: "UTC",
+  }),
 });
 export type KeyFile = z.infer<typeof keyFileSchema>;
 export const defaultKeyFiles: KeyFile[] = [
-  { id: "default", name: "API key", path: DEFAULT_KEY_FILE },
+  {
+    id: "default",
+    name: "API key",
+    path: DEFAULT_KEY_FILE,
+    budget: { allowanceUsd: null, billingDay: 1, timeZone: "UTC" },
+  },
 ];
 
 export const preferences = defineSettings({
   id: "credentials",
   scope: "host",
-  version: 2,
+  version: 3,
   schema: z
     .object({
       keyFiles: z
@@ -55,6 +82,7 @@ export const preferences = defineSettings({
       });
     }),
   migrate: (values, fromVersion) => {
+    if (fromVersion === 2) return values;
     if (fromVersion !== 1)
       throw new Error("Unsupported Claude Auth Switch settings version.");
     const old = z

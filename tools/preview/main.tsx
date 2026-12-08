@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import contribute from "../../client/controls";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SpendingScreen } from "../../client/spending-screen";
+import { Sidebar } from "../../index.client";
+import { hostProps } from "./theme";
+import { demoSpending } from "./settings";
+import { spending } from "../../shared/spending";
 import { SettingsScreen } from "../../client/settings-screen";
 import { choose, state, keyFiles } from "../../shared/rpc";
 
@@ -28,6 +34,7 @@ const agent = {
 };
 const stop = contribute({
   rpc: async (contract: any, input: any) => {
+    if (contract === spending) return demoSpending();
     if (contract === keyFiles)
       return [
         { id: "default", name: "Personal" },
@@ -72,73 +79,98 @@ function App() {
   const [open, setOpen] = useState(false);
   const [, setRevision] = useState(0);
   render = () => setRevision((n) => n + 1);
-  const settings =
-    new URLSearchParams(location.search).get("view") === "settings";
+  const [view, setView] = useState(
+    new URLSearchParams(location.search).get("view") || "picker",
+  );
+  const settings = view === "settings";
   return (
     <main className="frame">
       <header>
         <span className="brand">{key} Claude Auth Switch</span>
         <span className="demo">UI preview · demo session</span>
       </header>
-      {settings ? (
-        <section className="settings">
-          <div className="section-title">Plugin settings</div>
-          <SettingsScreen />
-        </section>
-      ) : (
-        <section className="session">
-          <div className="chat-title">Claude session</div>
-          <div className="message">
-            Continue this conversation using your API key.
-          </div>
-          <div className="answer">
-            Choose authentication for this session without starting a new
-            conversation.
-          </div>
-          <div className="composer-area">
-            <div className="pill-anchor">
-              {open && button ? (
-                <div role="menu" className="menu">
-                  {button.behavior.items.map((item: any) => (
-                    <button
-                      role="menuitem"
-                      key={item.id}
-                      disabled={item.disabled}
-                      onClick={async () => {
-                        await item.behavior.onPress();
-                        setOpen(false);
-                      }}
-                    >
-                      <span className="check">
-                        {item.icon === "CircleCheck" ? "●" : "○"}
-                      </span>
-                      {item.title}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              <button
-                aria-label="Claude authentication"
-                className="pill"
-                onClick={() => setOpen((v) => !v)}
-              >
-                {key}
-                {button?.label || "Loading…"}
-                <span className="chevron">⌃</span>
-              </button>
-            </div>
-            <div className="composer">
-              <span>Message the agent…</span>
-              <div className="toolbar">
-                <span>＋</span>
-                <span>Claude model ⌄</span>
-                <span>Auto mode ⌄</span>
-                <span className="send">↑</span>
+      <div className="demo-layout">
+        <aside className="demo-sidebar">
+          <div className="sidebar-title">Workspace</div>
+          <Sidebar
+            {...hostProps}
+            currentScreen={
+              view === "usage" ? { screenId: "usage", params: {} } : null
+            }
+            openScreen={() => setView("usage")}
+            openPopover={() => {}}
+          />
+        </aside>
+        <div className="demo-content">
+          {view === "usage" ? (
+            <section className="usage">
+              <SpendingScreen
+                {...hostProps}
+                params={{ agentId: "demo-session" }}
+                onSettings={() => setView("settings")}
+              />
+            </section>
+          ) : settings ? (
+            <section className="settings">
+              <div className="section-title">Plugin settings</div>
+              <SettingsScreen {...hostProps} />
+            </section>
+          ) : (
+            <section className="session">
+              <div className="chat-title">Claude session</div>
+              <div className="message">
+                Continue this conversation using your API key.
               </div>
-            </div>
-          </div>
-        </section>
-      )}
+              <div className="answer">
+                Choose authentication for this session without starting a new
+                conversation.
+              </div>
+              <div className="composer-area">
+                <div className="pill-anchor">
+                  {open && button ? (
+                    <div role="menu" className="menu">
+                      {button.behavior.items.map((item: any) => (
+                        <button
+                          role="menuitem"
+                          key={item.id}
+                          disabled={item.disabled}
+                          onClick={async () => {
+                            await item.behavior.onPress();
+                            setOpen(false);
+                          }}
+                        >
+                          <span className="check">
+                            {item.icon === "CircleCheck" ? "●" : "○"}
+                          </span>
+                          {item.title}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <button
+                    aria-label="Claude authentication"
+                    className="pill"
+                    onClick={() => setOpen((v) => !v)}
+                  >
+                    {key}
+                    {button?.label || "Loading…"}
+                    <span className="chevron">⌃</span>
+                  </button>
+                </div>
+                <div className="composer">
+                  <span>Message the agent…</span>
+                  <div className="toolbar">
+                    <span>＋</span>
+                    <span>Claude model ⌄</span>
+                    <span>Auto mode ⌄</span>
+                    <span className="send">↑</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
       <footer>
         {settings
           ? "The key file stays on the daemon machine."
@@ -147,4 +179,9 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const queryClient = new QueryClient();
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={queryClient}>
+    <App />
+  </QueryClientProvider>,
+);

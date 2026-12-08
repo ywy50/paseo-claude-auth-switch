@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import contribute from "./client/controls.ts";
+import { spending } from "./shared/spending.ts";
 import { choose, state, keyFiles } from "./shared/rpc.ts";
 test("picker and workspace menu attach to an existing Claude session and switch in both directions", async () => {
   const pills = new Map(),
@@ -33,6 +34,8 @@ test("picker and workspace menu attach to an existing Claude session and switch 
       },
     },
     rpc: async (contract, input) => {
+      if (contract === spending)
+        return { keys: [], sessions: {}, updatedAt: new Date().toISOString() };
       if (contract === keyFiles)
         return [
           { id: "default", name: "Personal" },
@@ -86,7 +89,14 @@ test("picker and workspace menu attach to an existing Claude session and switch 
       type: "agent_update",
       payload: { kind: "update", agent: { ...agent, status: "running" } },
     });
-    assert.ok(pills.get("existing").behavior.items.every((x) => x.disabled));
+    assert.ok(
+      pills
+        .get("existing")
+        .behavior.items.filter(
+          (x) => x.kind === "item" && x.id !== "spending-settings",
+        )
+        .every((x) => x.disabled),
+    );
   } finally {
     stop();
   }

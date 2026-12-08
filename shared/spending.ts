@@ -1,0 +1,38 @@
+import { defineRpc } from "@getpaseo/plugin";
+import { z } from "zod";
+
+export const spendingRow = z.object({
+  id: z.string(),
+  name: z.string(),
+  lifetimeUsd: z.number(),
+  cycleUsd: z.number(),
+  allowanceUsd: z.number().nullable(),
+  remainingUsd: z.number().nullable(),
+  cycleStartsAt: z.string(),
+  resetsAt: z.string(),
+  firstTrackedAt: z.string().nullable(),
+  missingSamples: z.number(),
+});
+export const spendingState = z.object({
+  keys: z.array(spendingRow),
+  sessions: z.record(z.string(), z.number()),
+  updatedAt: z.string(),
+});
+export type SpendingState = z.infer<typeof spendingState>;
+export const spending = defineRpc({
+  name: "claude-auth.spending",
+  input: z.object({}),
+  output: spendingState,
+});
+export const newCycle = defineRpc({
+  name: "claude-auth.new-cycle",
+  input: z.object({ keyId: z.string() }),
+  output: z.object({ ok: z.literal(true) }),
+});
+export const usd = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(value);

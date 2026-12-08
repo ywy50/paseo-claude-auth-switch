@@ -8,6 +8,7 @@
   "icon": "assets/icon.png",
   "media": [
     "assets/picker.png",
-    "assets/settings.png"
+    "assets/settings.png",
+    "assets/spending.png"
   ]
 }

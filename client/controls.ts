@@ -1,3 +1,4 @@
+import { spending, usd, type SpendingState } from "../shared/spending";
 import type {
   PluginClientContext,
   PluginButtonRegistration,
@@ -23,6 +24,7 @@ export default function contribute(client: PluginClientContext) {
   const pills = new Map<string, PluginButtonRegistration>();
   let modes: Record<string, AuthMode> = {};
   let keys: { id: string; name: string }[] = [];
+  let usage: SpendingState | undefined;
   const busy = new Set<string>();
   const errors = new Map<string, string>();
   const lifetime = new AbortController();
@@ -68,37 +70,62 @@ export default function contribute(client: PluginClientContext) {
       icon: "KeyRound" as const,
       behavior: {
         kind: "menu" as const,
-        items: choices.map(({ mode, name, id }) => ({
-          kind: "item" as const,
-          id,
-          title: name,
-          icon:
-            mode === selected ? ("CircleCheck" as const) : ("Circle" as const),
-          disabled: disabled || (mode === selected && !errors.has(agent.id)),
-          behavior: {
-            kind: "action" as const,
-            onPress: async () => {
-              busy.add(agent.id);
-              errors.delete(agent.id);
-              sync(agent);
-              try {
-                await client.rpc(choose, { agentId: agent.id, mode });
-                await refreshModes();
-              } catch (error) {
-                errors.set(
-                  agent.id,
-                  error instanceof Error
-                    ? error.message
-                    : "Authentication switch failed",
-                );
-                throw error;
-              } finally {
-                busy.delete(agent.id);
-                sync(agents.get(agent.id) || agent);
-              }
+        items: [
+          ...choices.map(({ mode, name, id }) => ({
+            kind: "item" as const,
+            id,
+            title: name,
+            icon:
+              mode === selected
+                ? ("CircleCheck" as const)
+                : ("Circle" as const),
+            disabled: disabled || (mode === selected && !errors.has(agent.id)),
+            behavior: {
+              kind: "action" as const,
+              onPress: async () => {
+                busy.add(agent.id);
+                errors.delete(agent.id);
+                sync(agent);
+                try {
+                  await client.rpc(choose, { agentId: agent.id, mode });
+                  await refreshModes();
+                } catch (error) {
+                  errors.set(
+                    agent.id,
+                    error instanceof Error
+                      ? error.message
+                      : "Authentication switch failed",
+                  );
+                  throw error;
+                } finally {
+                  busy.delete(agent.id);
+                  sync(agents.get(agent.id) || agent);
+                }
+              },
+            },
+          })),
+          { kind: "separator" as const, id: "spending-divider" },
+          {
+            kind: "item" as const,
+            id: "session-spending",
+            title: `This session: ${usd(usage?.sessions[agent.id] ?? 0)} recorded API spend`,
+            disabled: true,
+            behavior: { kind: "action" as const, onPress: () => {} },
+          },
+          {
+            kind: "item" as const,
+            id: "spending-settings",
+            title: "Spending and settings…",
+            behavior: {
+              kind: "action" as const,
+              onPress: () =>
+                client.openScreen({
+                  screenId: "usage",
+                  params: { agentId: agent.id },
+                }),
             },
           },
-        })),
+        ],
       },
     };
     buttons.set(agent.id, button);
@@ -157,13 +184,15 @@ export default function contribute(client: PluginClientContext) {
     sync(agent);
   }
   async function refreshModes() {
-    const [nextModes, nextKeys] = await Promise.all([
+    const [nextModes, nextKeys, nextUsage] = await Promise.all([
       client.rpc(state, {}),
       client.rpc(keyFiles, {}),
+      client.rpc(spending, {}),
     ]);
     if (stopped) return;
     modes = nextModes;
     keys = nextKeys;
+    usage = nextUsage;
     for (const a of agents.values()) sync(a);
   }
   async function older(cursor: string | null | undefined) {
