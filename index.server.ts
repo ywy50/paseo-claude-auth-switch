@@ -97,6 +97,7 @@ export default function contribute(server: PluginServerContext) {
         env: {
           ...request.env,
           ANTHROPIC_API_KEY: secret,
+          PASEO_CLAUDE_AUTH_AGENT_ID: selectedKeyId(selected) ? request.agentId : "",
           PASEO_CLAUDE_AUTH_KEY_ID: selectedKeyId(selected) ?? "",
           ...(selected !== "regular"
             ? { CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_AUTH_TOKEN: "" }

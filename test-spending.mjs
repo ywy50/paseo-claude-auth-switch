@@ -192,7 +192,7 @@ test("native usage reports associate only the selected API key and label budgets
     await ledger.bind("a", "personal", true);
     await ledger.observe("a", "one", 3);
     const accounts = await source.discover({ kind: "global" });
-    assert.equal(accounts.length, 2);
+    assert.equal(accounts.length, 0);
     assert.deepEqual(
       await source.discover({
         kind: "session",
@@ -208,13 +208,14 @@ test("native usage reports associate only the selected API key and label budgets
     const selected = await source.discover({
       kind: "session",
       provider: "claude",
-      env: { PASEO_CLAUDE_AUTH_KEY_ID: "personal" },
+      env: { PASEO_CLAUDE_AUTH_KEY_ID: "personal", PASEO_CLAUDE_AUTH_AGENT_ID: "a" },
     });
     assert.equal(selected.length, 1);
     const report = await source.fetch(selected[0].input);
     assert.equal(report.planLabel, "Local spending estimate");
     assert.equal(report.balances[0].remaining, 197);
     assert.ok(JSON.stringify(report).includes("upper-bound"));
+    assert.equal(report.details.find((detail) => detail.id === "session-spending").value, "$3.00");
   }));
 test("the stream observer records terminal costs once, preserves epoch attribution, and unsubscribes", () =>
   fixture(async (ledger, clock) => {

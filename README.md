@@ -39,7 +39,7 @@ These previews render the plugin's real settings component and menu descriptors 
 
 ## What it does
 
-Switches credentials for the same saved Claude conversation, without requiring a new session. Each session remembers its own choice. The workspace header also offers a **Claude login / API** menu.
+Switches credentials for the same saved Claude conversation, without requiring a new session. Each session remembers its own choice.
 
 The plugin reloads only the selected Claude agent. It does not restart the Paseo daemon. It never sends a follow-up prompt automatically.
 
@@ -61,7 +61,7 @@ Empty lists, duplicate names, and relative or empty paths are rejected. The file
 
 ## API spending and monthly budgets
 
-Open **Claude API** in the upper-left sidebar to see each named key’s recorded spend across sessions, both for the current cycle and all time. The session’s Claude auth menu shows that conversation’s recorded API spend and opens **Spending and settings…**. The context usage popover can also show spending for the active API key.
+Open **Claude API** in the upper-left sidebar to see each named key’s recorded spend across sessions, both for the current cycle and all time. The built-in context usage popover shows spending for the active API key and recorded API spend for the current session. The Claude authentication menu above the composer switches credentials.
 
 Use **Budget and billing cycle** in the same key card to set an optional monthly USD allowance, rollover day, and time zone per key. A day beyond the end of a short month uses its last day. **Start new cycle now** resets the displayed cycle spend while preserving history and the next scheduled rollover. Unused allowance does not carry over.
 
@@ -88,7 +88,7 @@ paseo plugin add git:ywy50/paseo-claude-auth-switch
 To install a particular release, select its tag:
 
 ```bash
-paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.4
+paseo plugin add git:ywy50/paseo-claude-auth-switch --ref v1.3.5
 ```
 
 [GitHub releases](https://github.com/ywy50/paseo-claude-auth-switch/releases) include the version's changelog notes, a source archive, its SHA-256 checksum, and a provenance attestation. The plugin is platform-independent; there are no separate operating-system builds. See [CHANGELOG.md](CHANGELOG.md) for changes and [docs/releasing.md](docs/releasing.md) for the release procedure.

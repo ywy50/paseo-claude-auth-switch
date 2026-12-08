@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { usd } from "../shared/spending";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { SpendingLedger } from "./spending";
 import type { KeyFile } from "../shared/settings";
+
+const usageInput = z.object({ keyId: z.string(), agentId: z.string().nullable() });
 export function registerSpendingSource(
   server: PluginServerContext,
   ledger: SpendingLedger,
@@ -11,28 +14,27 @@ export function registerSpendingSource(
   server.registerUsageSource({
     id: "claude-key-spending",
     label: "Claude API spending",
-    input: z.object({ keyId: z.string() }),
+    input: usageInput,
     discover: async (scope) => {
-      const entries = await keys();
-      const selected =
-        scope.kind === "session" && scope.provider === "claude"
-          ? scope.env.PASEO_CLAUDE_AUTH_KEY_ID
-          : undefined;
-      if (scope.kind === "session" && !selected) return [];
-      return entries
-        .filter((key) => scope.kind === "global" || key.id === selected)
+      if (scope.kind !== "session" || scope.provider !== "claude") return [];
+      const selected = scope.env.PASEO_CLAUDE_AUTH_KEY_ID;
+      if (!selected) return [];
+      const agentId = scope.env.PASEO_CLAUDE_AUTH_AGENT_ID || null;
+      return (await keys())
+        .filter((key) => key.id === selected)
         .map((key) => ({
           key:
             "key-" +
-            createHash("sha256").update(key.id).digest("hex").slice(0, 32),
+            createHash("sha256").update(JSON.stringify([key.id, agentId ?? null])).digest("hex").slice(0, 32),
           label: key.name,
           harness: "Claude",
-          input: { keyId: key.id },
+          input: { keyId: key.id, agentId: agentId ?? null },
         }));
     },
     fetch: async (input) => {
-      const { keyId } = z.object({ keyId: z.string() }).parse(input);
-      const row = (await ledger.summary(await keys())).keys.find(
+      const { keyId, agentId } = usageInput.parse(input);
+      const summary = await ledger.summary(await keys());
+      const row = summary.keys.find(
         (key) => key.id === keyId,
       );
       if (!row)
@@ -73,6 +75,7 @@ export function registerSpendingSource(
           },
         ],
         details: [
+          ...(agentId ? [{ id: "session-spending", label: "This session · recorded API spend", value: usd(summary.sessions[agentId] ?? 0) }] : []),
           {
             id: "coverage",
             label: "Coverage",

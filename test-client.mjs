@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import contribute from "./client/controls.ts";
-import { spending } from "./shared/spending.ts";
 import { choose, state, keyFiles } from "./shared/rpc.ts";
-test("picker and workspace menu attach to an existing Claude session and switch in both directions", async () => {
+test("only the composer picker attaches to an existing Claude session and switch in both directions", async () => {
   const pills = new Map(),
     headers = new Map(),
     modes = {};
@@ -34,8 +33,6 @@ test("picker and workspace menu attach to an existing Claude session and switch 
       },
     },
     rpc: async (contract, input) => {
-      if (contract === spending)
-        return { keys: [], sessions: {}, updatedAt: new Date().toISOString() };
       if (contract === keyFiles)
         return [
           { id: "default", name: "Personal" },
@@ -68,7 +65,7 @@ test("picker and workspace menu attach to an existing Claude session and switch 
   try {
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(pills.size, 1);
-    assert.equal(headers.size, 1);
+    assert.equal(headers.size, 0);
     await pills
       .get("existing")
       .behavior.items.find((x) => x.id === "api")
@@ -79,9 +76,9 @@ test("picker and workspace menu attach to an existing Claude session and switch 
       .behavior.items.find((x) => x.id === "key-work")
       .behavior.onPress();
     assert.equal(pills.get("existing").label, "Claude: API key · Work");
-    await headers
-      .get("workspace")
-      .behavior.items[0].behavior.items.find((x) => x.id === "regular")
+    await pills
+      .get("existing")
+      .behavior.items.find((x) => x.id === "regular")
       .behavior.onPress();
     assert.equal(pills.get("existing").label, "Claude: regular login");
     assert.deepEqual(changes, ["api", "api:work", "regular"]);
@@ -92,9 +89,7 @@ test("picker and workspace menu attach to an existing Claude session and switch 
     assert.ok(
       pills
         .get("existing")
-        .behavior.items.filter(
-          (x) => x.kind === "item" && x.id !== "spending-settings",
-        )
+        .behavior.items
         .every((x) => x.disabled),
     );
   } finally {

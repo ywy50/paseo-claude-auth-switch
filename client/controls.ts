@@ -1,8 +1,6 @@
-import { spending, usd, type SpendingState } from "../shared/spending";
 import type {
   PluginClientContext,
   PluginButtonRegistration,
-  PluginButton,
 } from "@getpaseo/plugin/client";
 import {
   state,
@@ -24,7 +22,6 @@ export default function contribute(client: PluginClientContext) {
   const pills = new Map<string, PluginButtonRegistration>();
   let modes: Record<string, AuthMode> = {};
   let keys: { id: string; name: string }[] = [];
-  let usage: SpendingState | undefined;
   const busy = new Set<string>();
   const errors = new Map<string, string>();
   const lifetime = new AbortController();
@@ -104,31 +101,9 @@ export default function contribute(client: PluginClientContext) {
               },
             },
           })),
-          { kind: "separator" as const, id: "spending-divider" },
-          {
-            kind: "item" as const,
-            id: "session-spending",
-            title: `This session: ${usd(usage?.sessions[agent.id] ?? 0)} recorded API spend`,
-            disabled: true,
-            behavior: { kind: "action" as const, onPress: () => {} },
-          },
-          {
-            kind: "item" as const,
-            id: "spending-settings",
-            title: "Spending and settings…",
-            behavior: {
-              kind: "action" as const,
-              onPress: () =>
-                client.openScreen({
-                  screenId: "usage",
-                  params: { agentId: agent.id },
-                }),
-            },
-          },
         ],
       },
     };
-    buttons.set(agent.id, button);
     const existing = pills.get(agent.id);
     if (existing) existing.update(button);
     else
@@ -141,58 +116,19 @@ export default function contribute(client: PluginClientContext) {
           button,
         }),
       );
-    syncHeader(agent.workspaceId);
-  }
-  const headers = new Map<string, PluginButtonRegistration>();
-  const buttons = new Map<string, PluginButton>();
-  function syncHeader(workspaceId: string) {
-    const group = [...agents.values()].filter(
-      (a) => a.workspaceId === workspaceId && a.provider === "claude",
-    );
-    if (!group.length) return;
-    const button = {
-      title: "Claude authentication",
-      label: "Claude login / API",
-      icon: "KeyRound" as const,
-      behavior: {
-        kind: "menu" as const,
-        items: group.map((a, index) => ({
-          kind: "item" as const,
-          id: "session-" + index,
-          title:
-            group.length === 1
-              ? "This Claude session"
-              : "Claude session " + a.id.slice(0, 8),
-          behavior: buttons.get(a.id)!.behavior,
-        })),
-      },
-    };
-    const existing = headers.get(workspaceId);
-    if (existing) existing.update(button);
-    else
-      headers.set(
-        workspaceId,
-        client.addHeaderButton({
-          id: "claude-authentication",
-          workspaceId,
-          button,
-        }),
-      );
   }
   function track(agent: Agent) {
     agents.set(agent.id, agent);
     sync(agent);
   }
   async function refreshModes() {
-    const [nextModes, nextKeys, nextUsage] = await Promise.all([
+    const [nextModes, nextKeys] = await Promise.all([
       client.rpc(state, {}),
       client.rpc(keyFiles, {}),
-      client.rpc(spending, {}),
     ]);
     if (stopped) return;
     modes = nextModes;
     keys = nextKeys;
-    usage = nextUsage;
     for (const a of agents.values()) sync(a);
   }
   async function older(cursor: string | null | undefined) {
@@ -239,7 +175,6 @@ export default function contribute(client: PluginClientContext) {
     void client.rpc(report, { registered: pills.size }).catch(() => {});
   }, 1500);
   return () => {
-    for (const h of headers.values()) h.remove();
     clearTimeout(diagnostics);
     stopped = true;
     lifetime.abort();
